@@ -66,6 +66,22 @@ git push -u origin main
 | `/api/time` | Abhi ka time (UTC) |
 | `/api/echo?msg=hello` | Jo bhejo, wahi wapas |
 | `POST /api/echo` | JSON bhejo, wapas milega |
+| `/movies` | 🎬 Movie Store page (search ke sath) |
+| `/api/movies` | Movie list JSON me — `?q=name` se search |
+
+## 🎬 Movie Store — movie kahan rakhein?
+
+Movie file (1-2 GB) GitHub (100 MB limit) aur Render (restart par delete) par **nahi** rakhi ja sakti.
+Isliye file alag free store par rakho, aur uska link `movies.json` me jodo:
+
+1. **Telegram (best, unlimited free):** App kholo → Private Channel banao ya Saved Messages → 📎 attach → movie file bhejo (max 2 GB/file; badi movie ko 720p compress karo ya 2 hisso me bhejo) → file par **Share/Forward** karke link rakho.
+   Ya **Google Drive (15 GB free):** drive.google.com → New → File upload → file par right-click → Share → "Anyone with the link".
+2. `movies.json` me ek entry jodo:
+   ```json
+   {"title": "Movie Ka Naam", "year": "2026", "size": "1.4 GB", "quality": "720p", "link": "TUMHARA_LINK_YAHAN"}
+   ```
+3. Push karo — Render khud update hoga, `/movies` page par movie dikhegi.
+   PC band ho to bhi domain chalegi, kyunki file Telegram/Drive cloud par hai.
 
 ## Apna code add karna
 

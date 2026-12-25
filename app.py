@@ -4,10 +4,21 @@ Free Python Server - No dependencies (sirf Python stdlib)
 Render / Railway / Fly.io / PythonAnywhere par free chalega.
 URL free milega: https://your-name.onrender.com
 """
-import os, json
+import os, json, html
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+def load_movies():
+    """movies.json se movie list padho - nahi mili to khaali list."""
+    try:
+        with open(os.path.join(BASE_DIR, "movies.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
 
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = "0.0.0.0"  # free hosts ke liye 0.0.0.0 zaroori hai
@@ -48,8 +59,45 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}a{{color:#38bdf8}}</
 <p>Hello <b>{name}</b>! Ye server bilkul FREE chal raha hai.</p>
 <p>Time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code></p>
 <p>Endpoints try karo:<br><br>
-<a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
+<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
 <a href="/api/echo?msg=hello">/api/echo?msg=hello</a></p></div></body></html>""")
+        elif p.path == "/movies":
+            movies = load_movies()
+            term = q.get("q", [""])[0].lower()
+            if term:
+                movies = [m for m in movies if term in str(m.get("title", "")).lower()]
+            cards = ""
+            for m in movies:
+                title = html.escape(str(m.get("title", "Untitled")))
+                year = html.escape(str(m.get("year", "")))
+                size = html.escape(str(m.get("size", "")))
+                qual = html.escape(str(m.get("quality", "")))
+                link = html.escape(str(m.get("link", "#")), quote=True)
+                cards += f"""<div class="card"><div class="poster">🎬</div><h3>{title}</h3>
+<p class="meta">{year} &nbsp;•&nbsp; {qual} &nbsp;•&nbsp; {size}</p>
+<a class="btn" href="{link}" target="_blank" rel="noopener">▶ Watch / Download</a></div>"""
+            if not cards:
+                cards = '<p class="meta">Abhi koi movie nahi hai. movies.json me movie jodo — README dekho.</p>'
+            self.send_html(f"""<!doctype html><html lang="hi"><head><meta charset="utf-8">
+<title>🎬 Movie Store</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:24px 16px 48px}}
+h1{{text-align:center}} .sub{{text-align:center;color:#94a3b8}}
+form{{text-align:center;margin:20px 0}} input{{padding:12px 16px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;width:min(420px,85vw);font-size:16px}}
+button{{padding:12px 20px;border-radius:999px;border:none;background:#38bdf8;font-weight:800;cursor:pointer}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;max-width:960px;margin:auto}}
+.card{{background:#1e293b;border-radius:16px;padding:20px;text-align:center}}
+.poster{{font-size:52px}} .meta{{color:#94a3b8;font-size:13px}}
+.btn{{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;font-weight:800;padding:10px 18px;border-radius:999px;margin-top:8px}}
+a{{color:#38bdf8}}</style></head>
+<body><h1>🎬 Movie Store</h1><p class="sub">{len(movies)} movie(s) mili &nbsp;•&nbsp; <a href="/">🏠 Home</a></p>
+<form method="get" action="/movies"><input name="q" placeholder="Movie ka naam search karo…" value="{html.escape(term, quote=True)}"> <button>Search</button></form>
+<div class="grid">{cards}</div></body></html>""")
+        elif p.path == "/api/movies":
+            movies = load_movies()
+            term = q.get("q", [""])[0].lower()
+            if term:
+                movies = [m for m in movies if term in str(m.get("title", "")).lower()]
+            self.send_json({"total": len(movies), "movies": movies})
         elif p.path == "/api/health":
             self.send_json({"status": "ok", "server": "python-free", "uptime_check": datetime.now(timezone.utc).isoformat()})
         elif p.path == "/api/time":
