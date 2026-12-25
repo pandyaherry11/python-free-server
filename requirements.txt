@@ -1,0 +1,2 @@
+# Is server ko koi package nahi chahiye - sirf stdlib use hota hai.
+# Ye file kuch hosts (Render/Railway) ko khush rakhne ke liye hai.
