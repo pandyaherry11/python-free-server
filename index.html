@@ -128,6 +128,7 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
     <button class="rbtn" id="btnAutoSum" title="AutoSum (Σ) — selected range ka SUM formula lagao"><b>Σ AutoSum</b></button>
     <button class="rbtn" id="btnFillDown" title="Fill Down — upar wali cell ka formula neeche copy">⬇ Fill</button>
     <button class="rbtn" id="btnFillRight" title="Fill Right — left wali cell ka formula right copy">➡ Fill</button>
+    <button class="rbtn" id="btnFillNums" title="Selected column mein selected cell se 40, 41, 42 ... 4000 tak numbers bharo"><b>🔢 40→4000</b></button>
   </div>
   <div class="rgroup">
     <button class="rbtn" id="btnSortAsc" title="Sort A se Z (selected column par)">A↓Z</button>
@@ -196,6 +197,7 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
 let COLS=12, ROWS=50;
 let cells={}; // "A1" -> {v:rawString, b,i,u,color,bg,fmt,align,dec}
 let sel={r:1,c:1}, rangeAnchor=null, rangeEnd=null;
+let winStart=1, winEnd=160; // badi sheet (4000 rows) me ek time par sirf window render hota hai
 let colW={}; // letterIndex(1-based) -> px
 let undoStack=[], redoStack=[];
 const $=id=>document.getElementById(id);
@@ -434,7 +436,13 @@ function render(){
   for(let c=1;c<=COLS;c++){const w=colW[c]||100;const act=c===sel.c?' class="active"':'';
     h+=`<th data-col="${c}" style="width:${w}px" ${act}>${colName(c)}</th>`;}
   h+='</tr></thead><tbody>';
-  for(let r=1;r<=ROWS;r++){
+  let rStart=1,rEnd=ROWS;
+  if(ROWS>180){
+    if(sel.r<winStart||sel.r>winEnd){winStart=Math.max(1,sel.r-80);winEnd=Math.min(ROWS,winStart+159);if(winEnd-winStart<159)winStart=Math.max(1,winEnd-159);}
+    rStart=winStart;rEnd=winEnd;
+    if(rStart>1)h+=`<tr><td colspan="${COLS+1}" style="height:${(rStart-1)*22}px;padding:0;border:none;font-size:0;line-height:0"></td></tr>`;
+  }
+  for(let r=rStart;r<=rEnd;r++){
     h+=`<tr><th data-row="${r}" class="${r===sel.r?'active':''}">${r}</th>`;
     for(let c=1;c<=COLS;c++){
       const cell=getCell(r,c); const v=displayVal(r,c);
@@ -452,6 +460,7 @@ function render(){
     }
     h+='</tr>';
   }
+  if(ROWS>180&&rEnd<ROWS)h+=`<tr><td colspan="${COLS+1}" style="height:${(ROWS-rEnd)*22}px;padding:0;border:none;font-size:0;line-height:0"></td></tr>`;
   h+='</tbody>'; t.innerHTML=h;
   $('namebox').value=addr(sel.r,sel.c);
   syncFormulaBar(); syncToolbar(); updateStatus();
@@ -769,6 +778,18 @@ function applyFill(fd,t){
 }
 $('btnFillDown').onclick=()=>doFill('down');
 $('btnFillRight').onclick=()=>doFill('right');
+$('btnFillNums').onclick=()=>{
+  const startRow=sel.r,col=sel.c,endVal=4000,startVal=40,count=endVal-startVal+1;
+  if(startRow+count-1>4000){$('stReady').textContent='🔢 40 se 4000 bharne ke liye pehle row 40 tak wali cell select karo (abhi row '+startRow+' hai)';return;}
+  pushUndo();
+  if(ROWS<startRow+count-1)ROWS=startRow+count-1;
+  let v=startVal;
+  for(let r=startRow;r<startRow+count;r++){const old=getCell(r,col)||{};setCell(r,col,{...old,v:String(v++)});}
+  autosave();
+  winStart=Math.max(1,startRow-20);winEnd=Math.min(ROWS,winStart+159);
+  selectCell(startRow,col);
+  $('stReady').textContent='🔢 Column '+colName(col)+' mein '+startVal+' se '+endVal+' tak numbers bhar diye ✓ AI Chart mein chart banao, ban jayega';
+};
 function isNumericCell(r,c){const cell=getCell(r,c);if(!cell||cell.v===''||cell.v==null)return false;return typeof displayVal(r,c)==='number';}
 $('btnAutoSum').onclick=()=>{
   pushUndo(); const b=rangeBounds(); let f=null;
@@ -821,6 +842,17 @@ grid.addEventListener('contextmenu',e=>{
 function hideCtx(){ctxMenu.style.display='none';}
 document.addEventListener('click',e=>{if(!ctxMenu.contains(e.target))hideCtx();});
 area.addEventListener('scroll',hideCtx);
+let scrollPending=false;
+area.addEventListener('scroll',()=>{
+  if(ROWS<=180||scrollPending)return; scrollPending=true;
+  requestAnimationFrame(()=>{
+    scrollPending=false;
+    const firstRow=Math.floor(area.scrollTop/22)+1;
+    const lastRow=firstRow+Math.ceil(area.clientHeight/22)+2;
+    if(lastRow>winEnd-8){winStart=Math.min(ROWS,Math.max(winStart,winEnd-40));winEnd=Math.min(ROWS,winStart+159);if(winEnd-winStart<159)winStart=Math.max(1,winEnd-159);render();}
+    else if(firstRow<winStart+8){winEnd=Math.max(160,winStart+40);winStart=Math.max(1,winEnd-159);render();}
+  });
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCtx();});
 ctxMenu.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{
   const act=btn.dataset.act; hideCtx();
@@ -995,6 +1027,7 @@ $('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('aiPrompt').value=b.dataset.prompt;runAiChart();}));
 /* ============ INIT ============ */
 if(!loadSaved()){loadSample();}
+if(ROWS<4000)ROWS=4000; // sheet ki rows 4000 tak (purana data safe rahega)
 render(); selectCell(1,1);
 autosave();
 try{if(!localStorage.getItem('excelGuideSeen'))showHelp();}catch(e){}
