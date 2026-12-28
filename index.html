@@ -51,6 +51,12 @@ td.sel{position:relative}
 #ctxMenu button{display:block;width:100%;text-align:left;background:none;border:none;padding:8px 12px;font-size:13px;border-radius:5px}
 #ctxMenu button:hover{background:#e6f4ea}
 #ctxMenu button b{color:#217346}
+#aiBox{width:600px}
+.ai-chip{background:#eef6f1;border:1px solid #217346;color:#10532f;border-radius:999px;padding:4px 11px;font-size:12px;margin:2px 3px 2px 0}
+.ai-chip:hover{background:#d9eddf}
+#aiResult{margin-top:10px;text-align:center;color:#242424}
+#aiResult svg{background:#fff;border:1px solid #edebe9;border-radius:8px;max-width:100%}
+.ai-legend{text-align:left;font-size:13px;margin:8px auto 0;max-width:420px}
 td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;font-size:13px;padding:0 4px;font-family:inherit}
 .err{color:#d13438}
 #help{position:fixed;right:12px;bottom:36px;width:360px;max-height:70vh;overflow:auto;background:#fff;border:1px solid #c8c8c8;border-radius:8px;box-shadow:0 8px 30px #0003;padding:14px 18px;font-size:13px;display:none;z-index:50}
@@ -129,6 +135,7 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
     <button class="rbtn" id="btnFreeze" title="Freeze/unfreeze pehli row & column">❄ Freeze</button>
     <button class="rbtn" id="btnFind" title="Find & Replace (Ctrl+H)">🔍 Find</button>
     <button class="rbtn" id="btnChart" title="Selected numbers ka bar chart banao">📊 Chart</button>
+    <button class="rbtn" id="btnAiChart" title="AI Chart — bas type karo kya chart chahiye, AI bana dega"><b>🤖 AI Chart</b></button>
   </div>
   <div class="rgroup">
     <span class="flabel">Insert formula:</span>
@@ -162,6 +169,19 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
   <label>Isse badlo (Replace)</label><input type="text" id="replaceTxt" placeholder="e.g. Pencil">
   <div id="findMsg" style="font-size:13px;color:#605e5c;margin-bottom:8px"></div>
   <div class="row"><button class="ghost" id="findClose">Band karo</button><button id="findReplaceAll">Replace All</button></div>
+</div>
+<div class="modal" id="aiBox">
+  <h3>🤖 AI Chart — bas type karo, chart ban jayega</h3>
+  <p style="font-size:13px;color:#605e5c;margin:0 0 6px">Jaise likho: <i>"bar chart banao"</i>, <i>"pie chart D2:D6 ka"</i>, <i>"line chart pehle column ka"</i> — kuch nahi likha to selected numbers / pehla numeric column use hoga.</p>
+  <input type="text" id="aiPrompt" placeholder='Type karo... jaise: bar chart banao' autocomplete="off">
+  <div>
+    <button class="ai-chip" data-prompt="bar chart banao">📊 Bar chart banao</button>
+    <button class="ai-chip" data-prompt="pie chart banao">🥧 Pie chart banao</button>
+    <button class="ai-chip" data-prompt="line chart banao selected ka">📈 Line chart (selected)</button>
+    <button class="ai-chip" data-prompt="bar chart pehle column ka">Pehle column ka bar</button>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="ghost" onclick="document.getElementById('aiBox').style.display='none'">Band karo</button><button id="aiGo">🤖 Chart Banao</button></div>
+  <div id="aiResult"></div>
 </div>
 <div class="modal" id="chartBox">
   <h3>📊 Chart</h3><div id="chartArea"></div>
@@ -665,6 +685,7 @@ function showHelp(){
   <li><b>Green corner drag</b> — selected cell ke neeche-right chhote green square ko mouse se pakad ke <b>neeche kheecho</b>, SUM/formula saari cells mein copy ho jayega (jaise asli Excel mein)</li>
   <li><b>A↓Z / Z↓A</b> — selected column se rows ko sort karo (pehle range select karo drag karke)</li>
   <li><b>🔍 Find</b> — koi word dhundo aur sab jagah badal do · <b>📊 Chart</b> — numbers ka bar chart</li>
+  <li><b>🤖 AI Chart</b> — bas type karo kya chahiye: <i>"bar chart banao"</i>, <i>"pie chart D2:D6 ka"</i>, <i>"line chart pehle column ka"</i> — AI khud numbers dhoond ke chart bana dega</li>
   <li><b>❄ Freeze</b> — pehli row/column ko scroll par rokna ya hatana</li></ul>
   <h4>4️⃣ Formatting</h4>
   <ul><li>Pehle cell/range select karo (drag), phir <b>B / I / U</b>, text color, fill color, align.</li>
@@ -849,6 +870,98 @@ $('btnChart').onclick=()=>{
   }).join('');
   $('chartBox').style.display='block';
 };
+/* ============ AI CHART (type karo, chart banao) ============ */
+const AI_COLORS=['#217346','#38bdf8','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#06b6d4','#a3a380','#0ea5e9'];
+function aiColumnFromPrompt(t){
+  const ord={pehla:1,pehle:1,pehli:1,first:1,dusra:2,dusre:2,dusri:2,second:2,teesra:3,teesre:3,teesri:3,third:3,chautha:4,chauth:4,fourth:4};
+  for(const w in ord)if(new RegExp('\\b'+w+'\\s+(column|col|stambh)').test(t))return ord[w];
+  let m=/\b([a-z]{1,3})\s*(column|col|stambh)\b/.exec(t) || /\b(column|col|stambh)\s*([a-z]{1,3})\b/.exec(t);
+  if(m){const w=(m[2]&&/^[a-z]+$/.test(m[2])&&!/^(column|col|stambh)$/.test(m[2]))?m[2]:m[1];
+    if(/^[a-z]{1,3}$/.test(w)&&colIndex(w)<=COLS)return colIndex(w);}
+  return null;
+}
+function aiDataFromBounds(b){
+  let best=null;
+  for(let c=b.c1;c<=b.c2;c++){
+    const vals=[];let firstR=null,lastR=null;
+    for(let r=b.r1;r<=b.r2;r++){const v=displayVal(r,c);if(typeof v==='number'){if(firstR===null)firstR=r;lastR=r;vals.push({v:Math.round(v*100)/100,label:addr(r,c)});}}
+    if(vals.length&&(firstR>1)){const h=displayVal(firstR-1,c);if(typeof h==='string'&&h.trim())vals.forEach((x,i)=>x.label=h+' '+(i+1));}
+    if(vals.length>=2&&(!best||vals.length>best.length))best=vals;
+    else if(!best&&vals.length===1)best=vals;
+  }
+  if(best&&best.length>=2)return best;
+  for(let r=b.r1;r<=b.r2;r++){ // row fallback
+    const vals=[];
+    for(let c=b.c1;c<=b.c2;c++){const v=displayVal(r,c);if(typeof v==='number')vals.push({v:Math.round(v*100)/100,label:addr(r,c)});}
+    if(vals.length>=2)return vals;
+  }
+  return best;
+}
+function aiParse(prompt){
+  const t=' '+String(prompt||'').toLowerCase()+' ';
+  const type=/pie|goal|gol|circle/.test(t)?'pie':(/line|rekha|graph/.test(t)?'line':'bar');
+  let bounds=null,title='Chart';
+  const qm=/'([^']+)'|"([^"]+)"/.exec(prompt||''); if(qm)title=qm[1]||qm[2];
+  const rm=/\$?([a-z]{1,3})\$?(\d+)\s*(?:to|:|-|\.\.)\s*\$?([a-z]{1,3})\$?(\d+)/i.exec(prompt||'');
+  if(rm){const a=parseAddr(rm[1]+rm[2]),bb=parseAddr(rm[3]+rm[4]);
+    if(a&&bb)bounds={r1:Math.min(a.r,bb.r),r2:Math.max(a.r,bb.r),c1:Math.min(a.c,bb.c),c2:Math.max(a.c,bb.c)};}
+  if(!bounds){const col=aiColumnFromPrompt(t);
+    if(col)bounds={r1:1,r2:ROWS,c1:col,c2:col};
+  }
+  if(!bounds&&/select|chuna|highlight/.test(t)){const b=rangeBounds();if(b.r2>b.r1||b.c2>b.c1)bounds=b;}
+  if(!bounds){const b=rangeBounds();
+    if(b.r2>b.r1||b.c2>b.c1)bounds=b;
+    else{let mr=0,mc=0;for(const k in cells){const p=parseAddr(k);if(p){mr=Math.max(mr,p.r);mc=Math.max(mc,p.c);}}bounds={r1:1,r2:Math.max(mr,1),c1:1,c2:Math.max(mc,1)};}
+  }
+  const vals=aiDataFromBounds(bounds);
+  return {type,vals,title,bounds};
+}
+function svgChart(type,vals,title){
+  const W=560,H=330,padL=48,padR=16,padT=34,padB=52;
+  const cw=W-padL-padR,ch=H-padT-padB;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img">';
+  s+='<text x="'+(W/2)+'" y="20" text-anchor="middle" font-size="16" font-weight="700" fill="#10532f">'+escapeHtml(title)+'</text>';
+  if(type==='pie'){
+    const pos=vals.filter(x=>x.v>0); const tot=pos.reduce((a,x)=>a+x.v,0)||1;
+    const cx=W/2-70,cy=H/2+6,R=Math.min(cw,ch)/2-8;let a0=-Math.PI/2;
+    pos.forEach((x,i)=>{const a1=a0+(x.v/tot)*Math.PI*2;const large=(a1-a0)>Math.PI?1:0;
+      const x0=cx+R*Math.cos(a0),y0=cy+R*Math.sin(a0),x1=cx+R*Math.cos(a1),y1=cy+R*Math.sin(a1);
+      s+='<path d="M'+cx+' '+cy+' L'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+R+' '+R+' 0 '+large+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+' Z" fill="'+AI_COLORS[i%AI_COLORS.length]+'" stroke="#fff" stroke-width="2"/>';
+      a0=a1;});
+    s+='<text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="13" font-weight="700">Total '+Math.round(tot*100)/100+'</text></svg>';
+    s+='<div class="ai-legend">'+pos.map((x,i)=>'<div><span style="display:inline-block;width:12px;height:12px;background:'+AI_COLORS[i%AI_COLORS.length]+';border-radius:3px;margin-right:7px"></span>'+escapeHtml(x.label)+' — '+x.v+' ('+(Math.round(x.v/tot*1000)/10)+'%)</div>').join('')+'</div>';
+    return s;
+  }
+  const max=Math.max(...vals.map(x=>Math.abs(x.v)),1), min=Math.min(0,...vals.map(x=>x.v));
+  const y0=padT+ch*(max/(max-min||1));
+  s+='<line x1="'+padL+'" y1="'+y0+'" x2="'+(W-padR)+'" y2="'+y0+'" stroke="#999" stroke-width="1.5"/>';
+  s+='<line x1="'+padL+'" y1="'+padT+'" x2="'+padL+'" y2="'+(padT+ch)+'" stroke="#d2d0ce"/>';
+  const slot=cw/vals.length;
+  if(type==='line'){
+    const pts=vals.map((x,i)=>{const px=padL+slot*(i+0.5),py=y0-(x.v/(max-min||1))*ch;return{px,py,x};});
+    s+='<polyline fill="none" stroke="#217346" stroke-width="3" points="'+pts.map(p=>p.px.toFixed(1)+','+p.py.toFixed(1)).join(' ')+'"/>';
+    pts.forEach((p,i)=>{s+='<circle cx="'+p.px.toFixed(1)+'" cy="'+p.py.toFixed(1)+'" r="5" fill="#217346"/><text x="'+p.px.toFixed(1)+'" y="'+(p.py-10).toFixed(1)+'" text-anchor="middle" font-size="12" font-weight="700">'+p.x.v+'</text><text x="'+p.px.toFixed(1)+'" y="'+(padT+ch+18)+'" text-anchor="middle" font-size="11" fill="#444">'+escapeHtml(String(p.x.label).slice(0,10))+'</text>';});
+  }else{
+    vals.forEach((x,i)=>{const hgt=Math.abs(x.v)/(max-min||1)*ch;const x0=padL+slot*i+slot*0.18,w=slot*0.64;const y=x.v>=0?y0-hgt:y0;
+      s+='<rect x="'+x0.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+hgt.toFixed(1)+'" rx="3" fill="'+AI_COLORS[i%AI_COLORS.length]+'"/>';
+      s+='<text x="'+(x0+w/2).toFixed(1)+'" y="'+(x.v>=0?y-6:y+hgt+15)+'" text-anchor="middle" font-size="12" font-weight="700">'+x.v+'</text>';
+      s+='<text x="'+(x0+w/2).toFixed(1)+'" y="'+(padT+ch+18)+'" text-anchor="middle" font-size="11" fill="#444">'+escapeHtml(String(x.label).slice(0,10))+'</text>';});
+  }
+  return s+'</svg>';
+}
+function runAiChart(){
+  const prompt=$('aiPrompt').value;
+  const r=aiParse(prompt);
+  if(!r.vals||!r.vals.length){$('aiResult').innerHTML='<p style="color:#d13438">Numbers nahi mile 😕 Pehle sheet mein numbers daalo, ya range likho jaise <b>pie chart D2:D6 ka</b></p>';return;}
+  const typeName=r.type==='pie'?'Pie Chart':(r.type==='line'?'Line Chart':'Bar Chart');
+  const title=r.title==='Chart'?(typeName+' — '+addr(r.bounds.r1,r.bounds.c1)+':'+addr(r.bounds.r2,r.bounds.c2)):r.title;
+  $('aiResult').innerHTML=svgChart(r.type,r.vals,title);
+  $('stReady').textContent='🤖 AI Chart ban gaya ('+typeName+', range '+addr(r.bounds.r1,r.bounds.c1)+':'+addr(r.bounds.r2,r.bounds.c2)+')';
+}
+$('btnAiChart').onclick=()=>{$('aiBox').style.display='block';setTimeout(()=>$('aiPrompt').focus(),30);};
+$('aiGo').onclick=runAiChart;
+$('aiPrompt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runAiChart();}e.stopPropagation();});
+document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('aiPrompt').value=b.dataset.prompt;runAiChart();}));
 /* ============ INIT ============ */
 if(!loadSaved()){loadSample();}
 render(); selectCell(1,1);
