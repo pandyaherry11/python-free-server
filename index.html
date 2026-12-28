@@ -72,8 +72,10 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
 .nofreeze thead th{position:static}.nofreeze tbody th{position:static}
 @media print{
   #topbar,#ribbon,#formulabar,#statusbar,#help,#helpBackdrop,.modal{display:none!important}
-  body{background:#fff}
-  #sheetarea{overflow:visible;height:auto}
+  html,body{background:#fff!important;height:auto!important;overflow:visible!important}
+  #sheetarea{overflow:visible!important;height:auto!important;max-height:none!important}
+  table{width:100%!important}
+  thead{display:table-header-group}
   thead th,tbody th{position:static!important;background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   td{border:1px solid #bbb}
 }
@@ -197,7 +199,8 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
 let COLS=12, ROWS=50;
 let cells={}; // "A1" -> {v:rawString, b,i,u,color,bg,fmt,align,dec}
 let sel={r:1,c:1}, rangeAnchor=null, rangeEnd=null;
-let winStart=1, winEnd=160; // sheet 160 rows tak hi hai
+let winStart=1, winEnd=160; // screen par ek time ~160 rows window
+let printing=false; // print ke time poori data-sheet render hogi
 let colW={}; // letterIndex(1-based) -> px
 let undoStack=[], redoStack=[];
 const $=id=>document.getElementById(id);
@@ -437,7 +440,10 @@ function render(){
     h+=`<th data-col="${c}" style="width:${w}px" ${act}>${colName(c)}</th>`;}
   h+='</tr></thead><tbody>';
   let rStart=1,rEnd=ROWS;
-  if(ROWS>180){
+  if(printing){
+    rEnd=0; for(const k in cells){const p=parseAddr(k);if(p&&p.r>rEnd)rEnd=p.r;}
+    rEnd=Math.max(rEnd,Math.min(ROWS,160));
+  }else if(ROWS>180){
     if(sel.r<winStart||sel.r>winEnd){winStart=Math.max(1,sel.r-80);winEnd=Math.min(ROWS,winStart+159);if(winEnd-winStart<159)winStart=Math.max(1,winEnd-159);}
     rStart=winStart;rEnd=winEnd;
     if(rStart>1)h+=`<tr><td colspan="${COLS+1}" style="height:${(rStart-1)*22}px;padding:0;border:none;font-size:0;line-height:0"></td></tr>`;
@@ -460,7 +466,7 @@ function render(){
     }
     h+='</tr>';
   }
-  if(ROWS>180&&rEnd<ROWS)h+=`<tr><td colspan="${COLS+1}" style="height:${(ROWS-rEnd)*22}px;padding:0;border:none;font-size:0;line-height:0"></td></tr>`;
+  if(!printing&&ROWS>180&&rEnd<ROWS)h+=`<tr><td colspan="${COLS+1}" style="height:${(ROWS-rEnd)*22}px;padding:0;border:none;font-size:0;line-height:0"></td></tr>`;
   h+='</tbody>'; t.innerHTML=h;
   $('namebox').value=addr(sel.r,sel.c);
   syncFormulaBar(); syncToolbar(); updateStatus();
@@ -672,7 +678,9 @@ $('importFile').addEventListener('change',dyn=>{
     rows.forEach((row,ri)=>row.forEach((v,ci)=>{const old=getCell(ri+1,ci+1)||{};if(v!=='')setCell(ri+1,ci+1,{...old,v});}));
     autosave();render();$('stReady').textContent='Imported '+f.name;});
 });
-$('btnPrint').onclick=()=>window.print();
+window.addEventListener('beforeprint',()=>{printing=true;render();});
+window.addEventListener('afterprint',()=>{printing=false;render();});
+$('btnPrint').onclick=()=>{printing=true;render();window.print();};
 /* ============ HELP ============ */
 function showHelp(){
   $('help').innerHTML=`<h3>📖 Guide — Kaise Use Karein</h3>
