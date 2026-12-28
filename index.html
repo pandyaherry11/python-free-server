@@ -179,6 +179,9 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
     <button class="ai-chip" data-prompt="pie chart banao">🥧 Pie chart banao</button>
     <button class="ai-chip" data-prompt="line chart banao selected ka">📈 Line chart (selected)</button>
     <button class="ai-chip" data-prompt="bar chart pehle column ka">Pehle column ka bar</button>
+    <button class="ai-chip" data-prompt="1 se 500 jaisa chart banao">1 se 500 ka chart</button>
+    <button class="ai-chip" data-prompt="bar chart 200 350 150 500 ka banao">200 350 150 500 ka bar</button>
+    <button class="ai-chip" data-prompt="random 10 numbers ka chart banao">Random 10 numbers</button>
   </div>
   <div class="row" style="margin-top:10px"><button class="ghost" onclick="document.getElementById('aiBox').style.display='none'">Band karo</button><button id="aiGo">🤖 Chart Banao</button></div>
   <div id="aiResult"></div>
@@ -685,7 +688,7 @@ function showHelp(){
   <li><b>Green corner drag</b> — selected cell ke neeche-right chhote green square ko mouse se pakad ke <b>neeche kheecho</b>, SUM/formula saari cells mein copy ho jayega (jaise asli Excel mein)</li>
   <li><b>A↓Z / Z↓A</b> — selected column se rows ko sort karo (pehle range select karo drag karke)</li>
   <li><b>🔍 Find</b> — koi word dhundo aur sab jagah badal do · <b>📊 Chart</b> — numbers ka bar chart</li>
-  <li><b>🤖 AI Chart</b> — bas type karo kya chahiye: <i>"bar chart banao"</i>, <i>"pie chart D2:D6 ka"</i>, <i>"line chart pehle column ka"</i> — AI khud numbers dhoond ke chart bana dega</li>
+  <li><b>🤖 AI Chart</b> — bas type karo kya chahiye: <i>"bar chart banao"</i>, <i>"pie chart D2:D6 ka"</i>, <i>"line chart pehle column ka"</i> — AI khud numbers dhoond ke chart bana dega. Sheet mein numbers na hon to bhi chalega: <i>"1 se 500 jaisa chart"</i>, <i>"200 350 150 ka bar chart"</i>, <i>"random 10 numbers ka chart"</i> likho, AI data khud bana ke chart de dega</li>
   <li><b>❄ Freeze</b> — pehli row/column ko scroll par rokna ya hatana</li></ul>
   <h4>4️⃣ Formatting</h4>
   <ul><li>Pehle cell/range select karo (drag), phir <b>B / I / U</b>, text color, fill color, align.</li>
@@ -897,14 +900,42 @@ function aiDataFromBounds(b){
   }
   return best;
 }
+function aiStep(prompt){const m=/step\s*(\d+)|har\s*(\d+)/i.exec(prompt||'');return m?+(m[1]||m[2]):1;}
+function aiSeq(a,b,step){
+  step=step&&step>0?step:1; if(a>b){const tmp=a;a=b;b=tmp;}
+  const all=[]; for(let v=a;v<=b&&all.length<10000;v+=step)all.push({v:Math.round(v*100)/100,label:String(Math.round(v*100)/100)});
+  if(all.length<=50)return all;
+  const out=[];const n=25;for(let i=0;i<n;i++)out.push(all[Math.round(i*(all.length-1)/(n-1))]);return out;
+}
+function aiGenerated(prompt,t){
+  prompt=prompt||'';
+  let m=/(\d+(?:\.\d+)?)\s*(?:se|to)\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+  if(m)return aiSeq(+m[1],+m[2],aiStep(prompt));
+  m=/(?:^|\s)(\d+)\s*-\s*(\d+)(?:\s|$)/.exec(prompt);
+  if(m&&+m[2]>+m[1])return aiSeq(+m[1],+m[2],aiStep(prompt));
+  m=/(\d+)\s*tak\b/.exec(t||''); if(m)return aiSeq(1,+m[1],aiStep(prompt));
+  if(/random|koi bhi|test data|apne hisab se|apni marzi/.test(t||'')){
+    const nm=/(\d+)\s*(?:number|value|values|numbers|data)/.exec(t||'');
+    const n=nm?Math.min(30,Math.max(3,+nm[1])):8;
+    const out=[];for(let i=0;i<n;i++)out.push({v:Math.floor(Math.random()*100)+5,label:'Item '+(i+1)});return out;
+  }
+  let clean=prompt.replace(/\$?[a-z]{1,3}\$?\d+\s*(?:to|:|-|\.\.)\s*\$?[a-z]{1,3}\$?\d+/gi,' ')
+    .replace(/[a-z]{1,3}\s*(column|col|stambh)/gi,' ').replace(/"(?:[^"]*)"/g,' ').replace(/'(?:[^']*)'/g,' ');
+  const nums=[...clean.matchAll(/\d+(?:\.\d+)?/g)].map(x=>+x[0]).filter(x=>!isNaN(x));
+  if(nums.length>=3)return nums.map((v,i)=>({v,label:'Item '+(i+1)}));
+  if(nums.length===2&&/,/.test(clean))return nums.map((v,i)=>({v,label:'Item '+(i+1)}));
+  return null;
+}
 function aiParse(prompt){
   const t=' '+String(prompt||'').toLowerCase()+' ';
-  const type=/pie|goal|gol|circle/.test(t)?'pie':(/line|rekha|graph/.test(t)?'line':'bar');
+  const typeExplicit=/pie|goal|gol|circle|hissa|part|share|percent|batawara|line|rekha|trend|growth|graph/.test(t);
+  let type=/pie|goal|gol|circle|hissa|part|share|percent|batawara/.test(t)?'pie':(/line|rekha|trend|growth|graph/.test(t)?'line':'bar');
   let bounds=null,title='Chart';
   const qm=/'([^']+)'|"([^"]+)"/.exec(prompt||''); if(qm)title=qm[1]||qm[2];
   const rm=/\$?([a-z]{1,3})\$?(\d+)\s*(?:to|:|-|\.\.)\s*\$?([a-z]{1,3})\$?(\d+)/i.exec(prompt||'');
   if(rm){const a=parseAddr(rm[1]+rm[2]),bb=parseAddr(rm[3]+rm[4]);
     if(a&&bb)bounds={r1:Math.min(a.r,bb.r),r2:Math.max(a.r,bb.r),c1:Math.min(a.c,bb.c),c2:Math.max(a.c,bb.c)};}
+  if(!bounds){const gen=aiGenerated(prompt,t);if(gen){if(!typeExplicit&&gen.length>=20)type='line';return{type,vals:gen,title,generated:true,bounds:{r1:1,r2:gen.length,c1:1,c2:1}};}}
   if(!bounds){const col=aiColumnFromPrompt(t);
     if(col)bounds={r1:1,r2:ROWS,c1:col,c2:col};
   }
@@ -954,7 +985,7 @@ function runAiChart(){
   const r=aiParse(prompt);
   if(!r.vals||!r.vals.length){$('aiResult').innerHTML='<p style="color:#d13438">Numbers nahi mile 😕 Pehle sheet mein numbers daalo, ya range likho jaise <b>pie chart D2:D6 ka</b></p>';return;}
   const typeName=r.type==='pie'?'Pie Chart':(r.type==='line'?'Line Chart':'Bar Chart');
-  const title=r.title==='Chart'?(typeName+' — '+addr(r.bounds.r1,r.bounds.c1)+':'+addr(r.bounds.r2,r.bounds.c2)):r.title;
+  const title=r.title==='Chart'?(r.generated?(typeName+' — AI-generated data'):typeName+' — '+addr(r.bounds.r1,r.bounds.c1)+':'+addr(r.bounds.r2,r.bounds.c2)):r.title;
   $('aiResult').innerHTML=svgChart(r.type,r.vals,title);
   $('stReady').textContent='🤖 AI Chart ban gaya ('+typeName+', range '+addr(r.bounds.r1,r.bounds.c1)+':'+addr(r.bounds.r2,r.bounds.c2)+')';
 }
