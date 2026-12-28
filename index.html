@@ -79,7 +79,7 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
   <div class="logo"><span>X</span> Hari Excel <small style="font-weight:400;opacity:.85;font-size:13px">· Excel Sheet • Updated ✓</small></div>
   <input id="filename" value="Hari Excel.xlsx" title="File name">
   <button id="btnTotal" title="TOTAL — jahan cell select hai wahan SUM total lagao. Pehle numbers select karke bhi click kar sakte ho">➕ TOTAL</button>
-  <button class="tb-btn" id="btnSave">💾 Save</button>
+  <button class="tb-btn" id="btnSave">💾 Save File</button>
   <button class="tb-btn" id="btnExport">⬇ Export CSV</button>
   <label class="tb-btn" style="cursor:pointer">⬆ Import CSV<input type="file" id="importFile" accept=".csv" hidden></label>
   <button class="tb-btn" id="btnPrint">🖨 Print</button>
@@ -512,7 +512,7 @@ function shiftCells(mode,idx,delta){ // delta +1 insert, -1 delete
   cells=next;
 }
 function autosave(){try{localStorage.setItem('excelCloneV1',JSON.stringify({cells,COLS,ROWS,colW,name:$('filename').value}));}catch(e){}}
-function loadSaved(){try{const s=localStorage.getItem('excelCloneV1');if(!s)return false;const o=JSON.parse(s);cells=o.cells||{};COLS=o.COLS||12;ROWS=o.ROWS||50;colW=o.colW||{};$('filename').value='Hari Excel.xlsx';return true;}catch(e){return false;}}
+function loadSaved(){try{if(window.__SAVED__){const o=window.__SAVED__;cells=o.cells||{};COLS=o.COLS||12;ROWS=o.ROWS||50;colW=o.colW||{};$('filename').value='Hari Excel.xlsx';return true;}const s=localStorage.getItem('excelCloneV1');if(!s)return false;const o=JSON.parse(s);cells=o.cells||{};COLS=o.COLS||12;ROWS=o.ROWS||50;colW=o.colW||{};$('filename').value='Hari Excel.xlsx';return true;}catch(e){return false;}}
 /* ============ EVENTS ============ */
 const grid=$('grid'), area=$('sheetarea');
 grid.addEventListener('mousedown',e=>{
@@ -594,7 +594,24 @@ fbar.addEventListener('change',()=>{
   if(editing)return; pushUndo();const old=getCell(sel.r,sel.c)||{};setCell(sel.r,sel.c,{...old,v:fbar.value});autosave();render();
 });
 fbar.addEventListener('focus',()=>{if(!editing){/* keep value */}});
-function saveNow(){autosave();$('stReady').textContent='Saved ✓ '+new Date().toLocaleTimeString();}
+function saveNow(){
+  autosave();
+  const state={cells,COLS,ROWS,colW,name:$('filename').value};
+  const clone=document.documentElement.cloneNode(true);
+  const tbl=clone.querySelector('#grid'); if(tbl)tbl.innerHTML='';
+  clone.querySelectorAll('#help,#helpBackdrop,#findBox,#chartBox,#ctxMenu').forEach(el=>{el.style.display='none';});
+  const fn=clone.querySelector('#filename'); if(fn)fn.setAttribute('value',state.name);
+  let html='<!DOCTYPE html>\n'+clone.outerHTML;
+  const payload='window.__SAVED__='+JSON.stringify(state).replace(/<\/script/gi,'<\\/script')+';';
+  const idx=html.indexOf('<script>');
+  html=html.slice(0,idx)+'<script>'+payload+'<\/script>'+html.slice(idx);
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a');
+  const base=(state.name||'Hari Excel').replace(/\.(xlsx|xls|csv|html)$/i,'');
+  a.download=base+'.html'; a.href=URL.createObjectURL(blob); a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  $('stReady').textContent='File save ho gayi ✓ — '+base+'.html download hua, isko kholo to sheet waisi hi milegi';
+}
 $('btnSave').onclick=saveNow;
 $('filename').addEventListener('change',autosave);
 $('btnExport').onclick=()=>{
@@ -654,7 +671,7 @@ function showHelp(){
   <li>Number format: General, Number, %, Currency ($), Date. <code>.0→.00</code> se decimals badhao.</li>
   <li>Column ki width: column header (A, B, C…) par <b>double-click</b> karo.</li></ul>
   <h4>5️⃣ Save, Print aur dusre kaam</h4>
-  <ul><li><b>💾 Save</b> (<code>Ctrl+S</code>) — kaam browser mein save ho jata hai, band karke kholo to wahi milega.</li>
+  <ul><li><b>💾 Save File</b> (<code>Ctrl+S</code>) — click karte hi file seedha download ho jayegi (isika naam upar wale box se badal sakte ho). Bitri hui file ko dobara kholo to poori sheet — formulas aur formatting ke saath — waisi ki waisi milegi. Browser mein bhi kaam auto-save hota rehta hai.</li>
   <li><b>⬇ Export CSV</b> — file download hogi, Excel/Sheets mein khul jayegi. <b>⬆ Import CSV</b> — CSV file andar lao.</li>
   <li><b>🖨 Print</b> — sirf sheet print hogi (toolbar nahi dikhega), landscape A4 set hai.</li>
   <li>File ka naam upar badal sakte ho.</li></ul>
