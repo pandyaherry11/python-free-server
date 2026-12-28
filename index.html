@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Free Python Server — Excel</title>
+<title>Hari Excel</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -76,8 +76,8 @@ td input.cell-edit{width:100%;height:100%;border:2px solid #217346;outline:none;
 </head>
 <body>
 <div id="topbar">
-  <div class="logo"><span>X</span> Free Python Server <small style="font-weight:400;opacity:.85;font-size:13px">· Excel Sheet • Updated ✓</small></div>
-  <input id="filename" value="Free Python Server.xlsx" title="File name">
+  <div class="logo"><span>X</span> Hari Excel <small style="font-weight:400;opacity:.85;font-size:13px">· Excel Sheet • Updated ✓</small></div>
+  <input id="filename" value="Hari Excel.xlsx" title="File name">
   <button id="btnTotal" title="TOTAL — jahan cell select hai wahan SUM total lagao. Pehle numbers select karke bhi click kar sakte ho">➕ TOTAL</button>
   <button class="tb-btn" id="btnSave">💾 Save</button>
   <button class="tb-btn" id="btnExport">⬇ Export CSV</button>
@@ -512,7 +512,7 @@ function shiftCells(mode,idx,delta){ // delta +1 insert, -1 delete
   cells=next;
 }
 function autosave(){try{localStorage.setItem('excelCloneV1',JSON.stringify({cells,COLS,ROWS,colW,name:$('filename').value}));}catch(e){}}
-function loadSaved(){try{const s=localStorage.getItem('excelCloneV1');if(!s)return false;const o=JSON.parse(s);cells=o.cells||{};COLS=o.COLS||12;ROWS=o.ROWS||50;colW=o.colW||{};$('filename').value='Free Python Server.xlsx';return true;}catch(e){return false;}}
+function loadSaved(){try{const s=localStorage.getItem('excelCloneV1');if(!s)return false;const o=JSON.parse(s);cells=o.cells||{};COLS=o.COLS||12;ROWS=o.ROWS||50;colW=o.colW||{};$('filename').value='Hari Excel.xlsx';return true;}catch(e){return false;}}
 /* ============ EVENTS ============ */
 const grid=$('grid'), area=$('sheetarea');
 grid.addEventListener('mousedown',e=>{

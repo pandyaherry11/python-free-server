@@ -59,7 +59,7 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}a{{color:#38bdf8}}</
 <p>Hello <b>{name}</b>! Ye server bilkul FREE chal raha hai.</p>
 <p>Time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code></p>
 <p>Endpoints try karo:<br><br>
-<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/excel">📊 Excel Sheet</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
+<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/excel">📊 Hari Excel</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
 <a href="/api/echo?msg=hello">/api/echo?msg=hello</a></p></div></body></html>""")
         elif p.path == "/excel":
             try:
