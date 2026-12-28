@@ -110,16 +110,28 @@ class Handler(BaseHTTPRequestHandler):
         if p.path == "/":
             name = q.get("name", ["Dost"])[0]
             self.send_html(f"""<!doctype html><html lang="hi"><head><meta charset="utf-8">
-<title>Free Python Server</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;text-align:center;padding:48px 20px}}
-.card{{max-width:640px;margin:auto;background:#1e293b;padding:32px;border-radius:16px}}
-code{{background:#0f172a;padding:2px 8px;border-radius:6px}}a{{color:#38bdf8}}</style></head>
-<body><div class="card"><h1>✅ Python Server Online Hai!</h1>
-<p>Hello <b>{name}</b>! Ye server bilkul FREE chal raha hai.</p>
-<p>Time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code></p>
-<p>Endpoints try karo:<br><br>
-<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/excel">📊 Hari Excel</a> &nbsp; <a href="/tv?proxy=1">📺 TV Dekho Live</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
-<a href="/api/echo?msg=hello">/api/echo?msg=hello</a></p></div></body></html>""")
+<title>Free Python Server — Sab Apps Ek Jagah</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;text-align:center;padding:32px 16px 48px;margin:0}}
+.wrap{{max-width:900px;margin:auto}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}}
+.app{{background:#1e293b;border-radius:18px;padding:24px 18px;text-align:center}}
+.num{{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#38bdf8;color:#0f172a;font-weight:900;font-size:19px;margin-bottom:10px}}
+.app h2{{margin:6px 0 8px;font-size:21px}}
+.app p{{color:#94a3b8;font-size:14px;min-height:38px}}
+.btn{{display:inline-block;margin-top:10px;background:#38bdf8;color:#0f172a;font-weight:800;text-decoration:none;border-radius:12px;padding:12px 22px}}
+.small{{font-size:13px;color:#94a3b8}} .small a{{color:#38bdf8}}
+code{{background:#0f172a;padding:2px 8px;border-radius:6px}}
+</style></head>
+<body><div class="wrap"><h1>✅ Python Server Online Hai!</h1>
+<p>Hello <b>{name}</b>! Sab apps ek hi jagah — number chuno aur kholo:</p>
+<div class="grid">
+<div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>779+ live channels — News, Movies, Music, Kids, Sports sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
+<div class="app"><span class="num">2</span><h2>📊 Hari Excel</h2><p>Online Excel sheet — banao, save karo, kahin se bhi kholo</p><a class="btn" href="/excel">📊 Excel Kholo</a></div>
+<div class="app"><span class="num">3</span><h2>🎬 Movie Store</h2><p>Apni movies ki list — naam search karke dekho/download karo</p><a class="btn" href="/movies">🎬 Movies Dekho</a></div>
+</div>
+<p class="small">Server time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code><br><br>
+Chhote links: <a href="/api/health">/api/health</a> · <a href="/api/time">/api/time</a> · <a href="/api/echo?msg=hello">/api/echo</a></p>
+</div></body></html>""")
         elif p.path == "/excel":
             try:
                 with open(os.path.join(BASE_DIR, "index.html"), encoding="utf-8") as f:
