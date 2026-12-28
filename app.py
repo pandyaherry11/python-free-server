@@ -7,9 +7,28 @@ URL free milega: https://your-name.onrender.com
 import os, json, html
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote, urljoin
+import ssl, urllib.request, urllib.error, re
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+CTX = ssl._create_unverified_context()
+UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130 Safari/537.36'
+
+def _proxied(base, uri):
+    return '/proxy?url=' + quote(urljoin(base, uri.strip()), safe='')
+
+def rewrite_playlist(text, base):
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith('#EXT-X-KEY') or s.startswith('#EXT-X-MAP') or s.startswith('#EXT-X-MEDIA'):
+            out.append(re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % _proxied(base, m.group(1)), line))
+        elif s and not s.startswith('#'):
+            out.append(_proxied(base, s))
+        else:
+            out.append(line)
+    return ('\n'.join(out) + '\n').encode('utf-8')
 
 def load_movies():
     """movies.json se movie list padho - nahi mili to khaali list."""
@@ -44,6 +63,46 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def handle_proxy(self, q):
+        target = q.get('url', [''])[0]
+        if not target.startswith('http'):
+            self.send_json({"error": "bad url"}, 400); return
+        headers = {'User-Agent': UA, 'Accept': '*/*'}
+        if 'Range' in self.headers:
+            headers['Range'] = self.headers['Range']
+        req = urllib.request.Request(target, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=20, context=CTX) as r:
+                final_url = r.url
+                ctype = r.headers.get('Content-Type', '')
+                is_playlist = ('mpegurl' in ctype or target.split('?')[0].endswith('.m3u8'))
+                self.send_response(r.status)
+                if 'Content-Range' in r.headers:
+                    self.send_header('Content-Range', r.headers['Content-Range'])
+                if 'Content-Length' in r.headers and not is_playlist:
+                    self.send_header('Content-Length', r.headers['Content-Length'])
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Access-Control-Expose-Headers', 'Content-Length, Content-Range')
+                if is_playlist:
+                    body = r.read().decode('utf-8', 'ignore')
+                    if body.lstrip().startswith('#EXTM3U'):
+                        data = rewrite_playlist(body, final_url)
+                    else:
+                        data = body.encode('utf-8', 'ignore')
+                    self.send_header('Content-Type', 'application/vnd.apple.mpegurl')
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers(); self.wfile.write(data); return
+                self.send_header('Content-Type', ctype or 'video/MP2T')
+                self.end_headers()
+                while True:
+                    chunk = r.read(65536)
+                    if not chunk: break
+                    self.wfile.write(chunk)
+        except urllib.error.HTTPError as e:
+            self.send_json({"error": "upstream %s" % e.code}, e.code or 502)
+        except Exception as e:
+            self.send_json({"error": "proxy error: %s" % e}, 502)
+
     def do_GET(self):
         p = urlparse(self.path)
         q = parse_qs(p.query)
@@ -59,7 +118,7 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}a{{color:#38bdf8}}</
 <p>Hello <b>{name}</b>! Ye server bilkul FREE chal raha hai.</p>
 <p>Time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code></p>
 <p>Endpoints try karo:<br><br>
-<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/excel">📊 Hari Excel</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
+<a href="/movies">🎬 Movie Store</a> &nbsp; <a href="/excel">📊 Hari Excel</a> &nbsp; <a href="/tv?proxy=1">📺 TV Dekho Live</a> &nbsp; <a href="/api/health">/api/health</a> &nbsp; <a href="/api/time">/api/time</a> &nbsp;
 <a href="/api/echo?msg=hello">/api/echo?msg=hello</a></p></div></body></html>""")
         elif p.path == "/excel":
             try:
@@ -67,6 +126,14 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}a{{color:#38bdf8}}</
                     self.send_html(f.read())
             except FileNotFoundError:
                 self.send_json({"error": "index.html nahi mili"}, 404)
+        elif p.path == "/tv":
+            try:
+                with open(os.path.join(BASE_DIR, "tv.html"), encoding="utf-8") as f:
+                    self.send_html(f.read())
+            except FileNotFoundError:
+                self.send_json({"error": "tv.html nahi mili"}, 404)
+        elif p.path == "/proxy":
+            self.handle_proxy(q)
         elif p.path == "/movies":
             movies = load_movies()
             term = q.get("q", [""])[0].lower()
