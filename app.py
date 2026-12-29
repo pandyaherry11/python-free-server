@@ -125,7 +125,7 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}
 <body><div class="wrap"><h1>✅ Python Server Online Hai!</h1>
 <p>Hello <b>{name}</b>! Sab apps ek hi jagah — number chuno aur kholo:</p>
 <div class="grid">
-<div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>1000+ live channels — Sports, Movies, TV Shows, News, Music, Kids sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
+<div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>2100+ live channels — Sports, Movies, TV Shows, News, Music, Kids sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
 <div class="app"><span class="num">2</span><h2>📊 Hari Excel</h2><p>Online Excel sheet — banao, save karo, kahin se bhi kholo</p><a class="btn" href="/excel">📊 Excel Kholo</a></div>
 <div class="app"><span class="num">3</span><h2>🎬 Movie Store</h2><p>Apni movies ki list — naam search karke dekho/download karo</p><a class="btn" href="/movies">🎬 Movies Dekho</a></div>
 </div>
