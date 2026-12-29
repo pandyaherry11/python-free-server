@@ -118,6 +118,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;text-ali
   <div class="hwrap">
     <div class="logo"><span class="tv">📺</span><span>TV Dekho<small>FREE LIVE TV • SAB CHANNELS</small></span></div>
     <div class="search"><span>🔍</span><input id="q" type="text" placeholder="Channel khojo… jaise Aaj Tak, Movies, Music" autocomplete="off"></div>
+    <select class="hbtn" id="langSel" style="max-width:170px"><option value="Sab Bhasha">🌐 Sab Bhasha</option></select>
     <button class="hbtn" id="favToggle">❤️ Mere Pasandida</button>
   </div>
   <div class="chips" id="chips"></div>
@@ -197,8 +198,37 @@ var CAT_META = {
 };
 var CAT_ORDER = ['Sports','Movies','TV Shows','News','Entertainment','Music','Kids','Religious','Business','General','Education','Documentary','Lifestyle','Comedy','Culture','Cooking','Family','Science','Weather','Classic','Legislative'];
 
+var LANG_ORDER = ['Sab Bhasha','Hindi','English','Tamil','Telugu','Malayalam','Kannada','Marathi','Bengali','Punjabi','Bhojpuri','Gujarati','Odia','Urdu','Assamese','Other'];
+function detectLang(c){
+  var n = (' ' + c.name + ' ').toLowerCase();
+  var cat = (c.cat||'').toLowerCase();
+  function has(w){ return n.indexOf(w.toLowerCase())>=0; }
+  // explicit language hints
+  if(has('tamil')||has('sun tv')||has('kalaignar')||has('raj musix tamil')||has('raj news tamil')||has('thanthi')||has('puthuyugam')||has('polimer')||has('jaya')||has('vendhar')||has('vasanth')||has('mega tv')||has('murasu')||has('sirippoli')||has('isaiaruvi')||has('chutti')||has('adithya')) return 'Tamil';
+  if(has('telugu')||has('etv telugu')||has('star maa')||has('gemini')||has('sakshi')||has('vanitha')||has('vissa')||has('raj musix telugu')||has('raj news telugu')||has('t news')||has('hmtv')||has('studio one')||has('bhakti tv')) return 'Telugu';
+  if(has('malayalam')||has('asianet')||has('mazhavil')||has('manorama')||has('kairali')||has('mathrubhumi')||has('surya')||has('amrita')||has('jaihind')||has('janam')||has('kaumudy')||has('reporter')||has('mediaone')||has('shalom')||has('safari')||has('flowers')||has('dd malayalam')||has('we tv malayalam')||has('malabar')) return 'Malayalam';
+  if(has('kannada')||has('suvarna')||has('public tv')||has('tv9 kannada')||has('udaya')||has('kasthuri')||has('raj musix kannada')||has('raj news kannada')||has('siri kannada')||has('dighvijay')) return 'Kannada';
+  if(has('marathi')||has('abp majha')||has('tv9 marathi')||has('saam tv')||has('zee marathi')||has('colors marathi')||has('star pravah')||has('fakt marathi')||has('lokshahi')||has('shemaroo marathi')||has('jai maharashtra')||has('dd sahyadri')) return 'Marathi';
+  if(has('bangla')||has('bengali')||has('anand')||has('star jalsha')||has('zee bangla')||has('colors bangla')||has('ruposhi')||has('sangeet bangla')||has('news18 bangla')||has('akasha aath')||has('aakaash aath')||has('calcutta')||has('dd bangla')||has('enter 10 bangla')||has('rupasi bangla')||has('khushboo bangla')||has('dhoom music')) return 'Bengali';
+  if(has('punjabi')||has('ptc punjabi')||has('ptc chak')||has('zee punjab')||has('chardikla')||has('mh1')||has('9x tashan')||has('apna punjab')||has('akaal')||has('sangat')||has('fateh')) return 'Punjabi';
+  if(has('bhojpuri')||has('bhojpuriya')||has('anjor')||has('oscar movies bhojpuri')) return 'Bhojpuri';
+  if(has('gujarati')||has('abp asmita')||has('tv9 gujarati')||has('sandesh')||has('colors gujarati')||has('zee 24 kalak')||has('gsrtc')||has('dd girnar')) return 'Gujarati';
+  if(has('odia')||has('oriya')||has('otv')||has('kanak')||has('tarang')||has('alankar')||has('prarthana')||has('mbc tv')||has('argus')||has('naxatra')||has('kalinga')) return 'Odia';
+  if(has('urdu')) return 'Urdu';
+  if(has('assamese')||has('assam')||has('pratidin')||has('rang')||has('ramdhenu')||has('prag')) return 'Assamese';
+  if(has('hindi')||has('aaj tak')||has('abp news')||has('india tv')||has('zee news')||has('ndtv india')||has('news18 india')||has('republic bharat')||has('good news today')||has('dd news')||has('times now navbharat')||has('tv9 bharatvarsh')||has('india news')||has('news nation')||has('dd national')||has('dangal')||has('sona')||has('shemaroo')||has('b4u')||has('goldmines')||has('zeecinema')||has('zee cinema')||has('sony max')||has('star gold')||has('&tv')||has('colors cineplex')||has('mtv india')||has('zing')||has('mastiii')||has('9xm')||has('zoom')||has('aaj tak')||has('sansad')||has('dd kisan')||has('dd bharati')||has('dd sports')||has('bhakti')||has('aastha')||has('sanskar')||has('satsang')||has('ishwar')||has('bhajan')||has('anicow')||has('dhinchaak')||has('manoranjan')||has('fakt')||has('big magic')||has('the q')||has('nazara')) return 'Hindi';
+  // english/international by common patterns
+  if(has('bbc')||has('cnn')||has('espn')||has('fox')||has('nba')||has('nfl')||has('mlb')||has('sky ')||has('premier league')||has('wwe')||has('fifa')||has('red bull')||has('discovery')||has('animal planet')||has('history tv18')||has('tlc')||has('sony bbc')||has('bloomberg')||has('cnbc')||has('al jazeera')||has('dw ')||has('france 24')||has('rt news')||has('arirang')||has('nhk')) return 'English';
+  // if category gives hint
+  if(cat==='sports' && !has('india') && !has('dd sports')) return 'English';
+  // default based on Indian-ness
+  var indianHints=['india','bharat','desi','dd ','abp','zee','sony','colors','star','news18','tv9','aaj','etv','shemaroo','b4u','goldmines','dangal','manoranjan','sadhna','bhakti','sanskar','jio'];
+  for(var i=0;i<indianHints.length;i++){ if(has(indianHints[i])) return 'Hindi'; }
+  return 'Other';
+}
+
 var ALL = window.CHANNELS || [];
-var state = { cat:'Sab', q:'', favOnly:false, shown:48 };
+var state = { cat:'Sab', q:'', favOnly:false, shown:48, lang:'Sab Bhasha' };
 var favs = {}, recents = [];
 try { favs = JSON.parse(localStorage.getItem('tv_favs')||'{}'); } catch(e){}
 try { recents = JSON.parse(localStorage.getItem('tv_recents')||'[]'); } catch(e){}
@@ -223,6 +253,7 @@ function categoryNames(){
 
 function filtered(){
   var list = ALL;
+  if(state.lang && state.lang!=='Sab Bhasha') list = list.filter(function(c){ return detectLang(c)===state.lang; });
   if(state.favOnly) list = list.filter(function(c){ return favs[c.url]; });
   else if(state.cat==='Recent') list = recents.map(byUrl).filter(Boolean);
   else if(state.cat!=='Sab') list = list.filter(function(c){ return c.cat===state.cat; });
@@ -581,8 +612,19 @@ document.addEventListener('click', function(e){
   }
 });
 
+function renderLangs(){
+  var sel=document.getElementById('langSel');
+  var counts={};
+  ALL.forEach(function(c){ var l=detectLang(c); counts[l]=(counts[l]||0)+1; counts['Sab Bhasha']=(counts['Sab Bhasha']||0)+1; });
+  sel.innerHTML = LANG_ORDER.filter(function(l){return counts[l];}).map(function(l){
+    return '<option value="'+esc(l)+'"'+(state.lang===l?' selected':'')+'>'+esc(l)+' ('+(counts[l]||0)+')</option>';
+  }).join('');
+}
+document.getElementById('langSel').addEventListener('change', function(){ state.lang=this.value; state.shown=48; renderAll(); });
+
 /* ---------- Init ---------- */
 document.getElementById('statChannels').textContent = '📺 ' + ALL.length + '+ Live Channels';
+renderLangs();
 document.getElementById('statCats').textContent = '🗂️ ' + categoryNames().length + ' Categories';
 updateNetBtn();
 document.getElementById('qSel').value = String(qCap>=1080 ? 1080 : (qCap>=720 ? 720 : 480));
