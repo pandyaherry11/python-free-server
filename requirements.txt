@@ -1,2 +1,2 @@
-# Is server ko koi package nahi chahiye - sirf stdlib use hota hai.
-# Ye file kuch hosts (Render/Railway) ko khush rakhne ke liye hai.
+# VoiceKit ke liye edge-tts chahiye; baaki apps stdlib use karte hain.
+edge-tts==7.4.2

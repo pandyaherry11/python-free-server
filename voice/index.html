@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1115">
+  <title>VoiceKit — type, listen, record</title>
+  <meta name="description" content="Type text and hear it spoken, speak and get it transcribed, or record a voice note. Everything runs in your browser.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z"></path>
+            <path d="M19 11a6 6 0 0 1-12 0"></path>
+            <path d="M12 17v4"></path>
+            <path d="M8 21h8"></path>
+          </svg>
+        </span>
+        <div>
+          <h1>VoiceKit</h1>
+          <p>Type it. Hear it. Say it.</p>
+        </div>
+      </div>
+      <label class="lang-picker">
+        <span>Language</span>
+        <select id="langSelect">
+          <option value="hi-IN">Hindi (hi-IN)</option>
+          <option value="en-US">English (en-US)</option>
+          <option value="en-GB">English (en-GB)</option>
+          <option value="mr-IN">Marathi (mr-IN)</option>
+          <option value="gu-IN">Gujarati (gu-IN)</option>
+          <option value="pa-IN">Punjabi (pa-IN)</option>
+          <option value="bn-IN">Bengali (bn-IN)</option>
+          <option value="ta-IN">Tamil (ta-IN)</option>
+          <option value="te-IN">Telugu (te-IN)</option>
+        </select>
+      </label>
+    </header>
+
+    <main>
+      <section class="card" aria-labelledby="tts-title">
+        <div class="card-head">
+          <span class="step">01</span>
+          <div>
+            <h2 id="tts-title">Type &amp; hear</h2>
+            <p>Your words, out loud.</p>
+          </div>
+        </div>
+
+        <label class="sr-only" for="ttsText">Text to speak</label>
+        <textarea id="ttsText" spellcheck="true" placeholder="Type anything here… or try a phrase below.">Namaste! Kaise hain aap?</textarea>
+
+        <div class="chips" id="phraseChips" aria-label="Sample phrases"></div>
+
+        <div class="tts-controls">
+          <label class="field">
+            <span>Voice <span id="voiceMode" class="mode">Device</span></span>
+            <select id="voiceSelect"></select>
+          </label>
+          <label class="field slider-field">
+            <span>Speed <output id="rateOut" for="rate">1.0×</output></span>
+            <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1">
+          </label>
+          <label class="field slider-field">
+            <span>Pitch <output id="pitchOut" for="pitch">1.0</output></span>
+            <input id="pitch" type="range" min="0.5" max="2" step="0.05" value="1">
+          </label>
+          <label class="field slider-field">
+            <span>Volume <output id="volumeOut" for="volume">1.0</output></span>
+            <input id="volume" type="range" min="0" max="1" step="0.05" value="1">
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="speakBtn" class="btn primary" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+            Speak
+          </button>
+          <button id="stopBtn" class="btn ghost" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+            Stop
+          </button>
+          <button id="downloadTtsBtn" class="btn ghost" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 21h14"></path>
+            </svg>
+            Download
+          </button>
+          <span id="ttsStatus" class="status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="stt-title">
+        <div class="card-head">
+          <span class="step">02</span>
+          <div>
+            <h2 id="stt-title">Listen &amp; type</h2>
+            <p>Speak, get text.</p>
+          </div>
+        </div>
+
+        <div class="listen-row">
+          <button id="micBtn" class="btn mic" type="button" aria-pressed="false">
+            <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+              <path d="M5 11a7 7 0 0 0 14 0"></path>
+              <path d="M12 18v3"></path>
+            </svg>
+            <span id="micLabel">Start listening</span>
+          </button>
+          <span id="sttStatus" class="status" role="status" aria-live="polite"></span>
+        </div>
+
+        <label class="sr-only" for="sttText">Transcribed text</label>
+        <textarea id="sttText" readonly placeholder="Tap the mic and speak. Your words appear here."></textarea>
+
+        <div class="actions">
+          <button id="copyBtn" class="btn ghost" type="button">Copy text</button>
+          <button id="sttSpeakBtn" class="btn ghost" type="button">Listen to text</button>
+          <button id="clearSttBtn" class="btn ghost" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="card record-card" aria-labelledby="rec-title">
+        <div class="card-head">
+          <span class="step">03</span>
+          <div>
+            <h2 id="rec-title">Record &amp; play</h2>
+            <p>Capture a voice note.</p>
+          </div>
+        </div>
+
+        <div class="record-row">
+          <button id="recordBtn" class="btn record" type="button" aria-pressed="false">
+            <span class="record-dot" aria-hidden="true"></span>
+            <span id="recordLabel">Record</span>
+          </button>
+          <span id="recTimer" class="timer" aria-live="off">00:00</span>
+          <span id="recStatus" class="status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div id="recordingView" class="recording-view" hidden>
+          <audio id="player" controls></audio>
+          <div class="rec-meta">
+            <span id="recMeta"></span>
+            <a id="downloadLink" class="link" download>Download</a>
+          </div>
+        </div>
+
+        <div class="saved">
+          <div class="saved-head">
+            <h3>Saved recordings</h3>
+            <button id="clearSavedBtn" class="btn tiny ghost" type="button">Clear all</button>
+          </div>
+          <ul id="savedList" class="saved-list"></ul>
+          <p id="savedEmpty" class="empty">No recordings yet. Notes stay in this browser.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Privacy first: recordings stay in this browser. Neural voices are generated by a cloud service, so the text is sent for synthesis.</p>
+      <p class="hint">Mic and speech recognition need a secure connection (<code>https://</code> or <code>localhost</code>).</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

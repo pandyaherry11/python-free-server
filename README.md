@@ -1,6 +1,6 @@
 # 🐍 Python Free Server + Free Domain
 
-Ye server **100% free** hai — koi pip package nahi, sirf Python chahiye.
+Ye server **100% free** hai. VoiceKit ke liye `edge-tts` chahiye; baaki apps sirf Python stdlib use karte hain.
 Deploy karte hi tumhe free domain milega, jaise: `https://python-free-server.onrender.com`
 
 ## Local chalana (apne computer par)
@@ -66,6 +66,9 @@ git push -u origin main
 | `/api/time` | Abhi ka time (UTC) |
 | `/api/echo?msg=hello` | Jo bhejo, wahi wapas |
 | `POST /api/echo` | JSON bhejo, wapas milega |
+| `/voice` | VoiceKit — type/hear/record aur MP3 download |
+| `/api/voices` | Neural voice list |
+| `/api/tts` | Neural audio (POST JSON: text, voice, rate, pitch) |
 | `/movies` | 🎬 Movie Store page (search ke sath) |
 | `/api/movies` | Movie list JSON me — `?q=name` se search |
 
@@ -82,6 +85,10 @@ Isliye file alag free store par rakho, aur uska link `movies.json` me jodo:
    ```
 3. Push karo — Render khud update hoga, `/movies` page par movie dikhegi.
    PC band ho to bhi domain chalegi, kyunki file Telegram/Drive cloud par hai.
+
+## VoiceKit
+
+`/voice` par VoiceKit chalega: type/hear, mic/STT, recording, aur neural MP3 download. Uske liye `voice/` folder aur `edge-tts` package zaroori hai; TV/Excel/Movies ke liye nahi. Server `/api/voices` ke liye bundled voice list aur `/api/tts` ke liye edge-tts use karta hai; TV/Excel/Movies ke liye sirf stdlib chahiye.
 
 ## Apna code add karna
 

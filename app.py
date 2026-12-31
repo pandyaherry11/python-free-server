@@ -4,13 +4,30 @@ Free Python Server - No dependencies (sirf Python stdlib)
 Render / Railway / Fly.io / PythonAnywhere par free chalega.
 URL free milega: https://your-name.onrender.com
 """
-import os, json, html
+import os, json, html, io, asyncio
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote, urljoin
 import ssl, urllib.request, urllib.error, re
 
+try:
+    import edge_tts
+    EDGE_TTS_AVAILABLE = True
+except Exception:
+    edge_tts = None
+    EDGE_TTS_AVAILABLE = False
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+VOICE_DIR = os.path.join(BASE_DIR, "voice")
+STATIC_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+VOICES_FILE = os.path.join(VOICE_DIR, "voices.json")
 
 CTX = ssl._create_unverified_context()
 UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130 Safari/537.36'
@@ -39,6 +56,25 @@ def load_movies():
     except Exception:
         return []
 
+
+def load_voices():
+    try:
+        with open(VOICES_FILE, encoding="utf-8") as handle:
+            voices = json.load(handle)
+        return voices if isinstance(voices, list) else []
+    except Exception:
+        return []
+
+
+async def synthesize_audio(text, voice, rate, pitch):
+    buffer = io.BytesIO()
+    communicate = edge_tts.Communicate(text, voice, rate=rate, volume="+0%", pitch=pitch)
+    async for chunk in communicate.stream():
+        if chunk.get("type") == "audio":
+            buffer.write(chunk["data"])
+    return buffer.getvalue()
+
+
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = "0.0.0.0"  # free hosts ke liye 0.0.0.0 zaroori hai
 
@@ -62,6 +98,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def send_audio(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_file(self, relative_path):
+        full_path = os.path.realpath(os.path.join(VOICE_DIR, relative_path.lstrip("/")))
+        if os.path.commonpath([VOICE_DIR, full_path]) != VOICE_DIR or not os.path.isfile(full_path):
+            self.send_json({"error": "not found"}, 404)
+            return
+        with open(full_path, "rb") as handle:
+            data = handle.read()
+        self.send_response(200)
+        self.send_header("Content-Type", STATIC_TYPES.get(os.path.splitext(full_path)[1].lower(), "application/octet-stream"))
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(data)
 
     def handle_proxy(self, q):
         target = q.get('url', [''])[0]
@@ -103,6 +161,26 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             self.send_json({"error": "proxy error: %s" % e}, 502)
 
+    def handle_tts(self, params):
+        text = str(params.get("text", ""))
+        voice = str(params.get("voice", ""))
+        rate = str(params.get("rate", "+0%"))
+        pitch = str(params.get("pitch", "+0Hz"))
+        if not text.strip() or not voice:
+            self.send_json({"error": "Text and voice are required."}, 400)
+            return
+        if len(text) > 5000:
+            self.send_json({"error": "Text is too long. Please use less than 5000 characters."}, 413)
+            return
+        if not EDGE_TTS_AVAILABLE:
+            self.send_json({"error": "edge-tts is unavailable."}, 502)
+            return
+        try:
+            audio = asyncio.run(synthesize_audio(text, voice, rate, pitch))
+            self.send_audio(audio)
+        except Exception as exc:
+            self.send_json({"error": f"Voice service error: {exc}"}, 502)
+
     def do_GET(self):
         p = urlparse(self.path)
         q = parse_qs(p.query)
@@ -128,6 +206,7 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}
 <div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>2100+ live channels — Sports, Movies, TV Shows, News, Music, Kids sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
 <div class="app"><span class="num">2</span><h2>📊 Hari Excel</h2><p>Online Excel sheet — banao, save karo, kahin se bhi kholo</p><a class="btn" href="/excel">📊 Excel Kholo</a></div>
 <div class="app"><span class="num">3</span><h2>🎬 Movie Store</h2><p>Apni movies ki list — naam search karke dekho/download karo</p><a class="btn" href="/movies">🎬 Movies Dekho</a></div>
+<div class="app"><span class="num">4</span><h2>VoiceKit</h2><p>Type text, neural voice se sunco, record karo, aur MP3 download karo.</p><a class="btn" href="/voice">VoiceKit Kholo</a></div>
 </div>
 <p class="small">Server time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code><br><br>
 Chhote links: <a href="/api/health">/api/health</a> · <a href="/api/time">/api/time</a> · <a href="/api/echo?msg=hello">/api/echo</a></p>
@@ -190,6 +269,23 @@ a{{color:#38bdf8}}</style></head>
         elif p.path == "/api/echo":
             msg = q.get("msg", [""])[0]
             self.send_json({"echo": msg, "length": len(msg)})
+        elif p.path == "/api/voices":
+            if not EDGE_TTS_AVAILABLE:
+                self.send_json({"error": "edge-tts is unavailable."}, 502)
+                return
+            voices = load_voices()
+            if not voices:
+                self.send_json({"error": "Voice list unavailable."}, 502)
+                return
+            self.send_json(voices)
+            return
+        elif p.path == "/api/tts":
+            self.handle_tts({key: values[0] if isinstance(values, list) and values else values for key, values in q.items()})
+            return
+        elif p.path in ("/voice", "/voice/"):
+            self.send_file("index.html")
+        elif p.path.startswith("/voice/"):
+            self.send_file(p.path[len("/voice/"):])
         else:
             self.send_json({"error": "404 - page nahi mila", "path": p.path, "hint": "try /, /api/health, /api/time"}, 404)
 
@@ -199,11 +295,16 @@ a{{color:#38bdf8}}</style></head>
         try:
             data = json.loads(raw) if raw else {}
         except Exception:
-            data = {"raw": raw}
-        if urlparse(self.path).path == "/api/echo":
+            self.send_json({"error": "Invalid request body."}, 400)
+            return
+        path = urlparse(self.path).path
+        if path == "/api/tts":
+            self.handle_tts(data)
+            return
+        if path == "/api/echo":
             self.send_json({"received": data})
         else:
-            self.send_json({"error": "404", "hint": "POST sirf /api/echo par hai"}, 404)
+            self.send_json({"error": "404", "hint": "POST /api/echo aur /api/tts support hain"}, 404)
 
 if __name__ == "__main__":
     print(f"🚀 Server chal raha hai: http://{HOST}:{PORT}")
