@@ -84,15 +84,25 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
             Stop
           </button>
-          <button id="downloadTtsBtn" class="btn ghost" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12"></path>
-              <path d="m7 10 5 5 5-5"></path>
-              <path d="M5 21h14"></path>
-            </svg>
-            Download / Share MP3
-          </button>
           <span id="ttsStatus" class="status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="download-box" id="downloadBox">
+          <div class="download-box-head">
+            <strong>MP3 Download</strong>
+            <span id="downloadState" class="status">Voice ready hone par yahan download milega.</span>
+          </div>
+          <div class="actions">
+            <button id="downloadTtsBtn" class="btn primary" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 21h14"></path>
+              </svg>
+              Download / Save MP3
+            </button>
+            <a id="downloadLinkTts" class="btn ghost" href="#" download hidden>MP3 Link</a>
+          </div>
         </div>
       </section>
 

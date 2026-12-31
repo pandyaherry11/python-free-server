@@ -15,6 +15,9 @@ const els = {
   speakBtn: $('speakBtn'),
   stopBtn: $('stopBtn'),
   downloadTtsBtn: $('downloadTtsBtn'),
+  downloadLinkTts: $('downloadLinkTts'),
+  downloadState: $('downloadState'),
+  downloadBox: $('downloadBox'),
   ttsStatus: $('ttsStatus'),
   micBtn: $('micBtn'),
   micLabel: $('micLabel'),
@@ -284,6 +287,17 @@ function revokeDownload() {
     els.downloadTtsBtn.disabled = false;
     els.downloadTtsBtn.title = 'Download MP3 (pehle play/generate hoga agar ready nahi hai)';
   }
+  if (els.downloadLinkTts) {
+    els.downloadLinkTts.hidden = true;
+    els.downloadLinkTts.removeAttribute('href');
+    els.downloadLinkTts.removeAttribute('download');
+  }
+  if (els.downloadState) {
+    els.downloadState.textContent = 'Voice ready hone par yahan download milega.';
+  }
+  if (els.downloadBox) {
+    els.downloadBox.classList.remove('ready');
+  }
 }
 
 async function downloadSpeech() {
@@ -463,7 +477,30 @@ async function speakNeural(text, target, generation) {
     utteranceActive = false;
     updateSpeechButtons();
     els.downloadTtsBtn.disabled = false;
-    setStatus(target, 'Finished. Download ready.');
+    if (els.downloadLinkTts) {
+      els.downloadLinkTts.href = lastDownloadUrl;
+      els.downloadLinkTts.download = lastDownloadName;
+      els.downloadLinkTts.hidden = false;
+      els.downloadLinkTts.textContent = `MP3 Ready: ${lastDownloadName}`;
+    }
+    if (els.downloadState) {
+      els.downloadState.textContent = 'MP3 ready hai. Download / Save dabao.';
+    }
+    if (els.downloadBox) {
+      els.downloadBox.classList.add('ready');
+    }
+    setStatus(target, 'Finished. MP3 ready hai — download ho raha hai...');
+    // Auto-download when ready (user asked). If browser blocks it, manual button/link is ready.
+    try {
+      const a = document.createElement('a');
+      a.href = lastDownloadUrl;
+      a.download = lastDownloadName;
+      a.rel = 'noopener';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    } catch (_) {}
+    setStatus(target, 'Finished. MP3 ready. Download / Save button use karo.');
   } catch (error) {
     if (generation !== ttsGeneration) return;
     if (lastUrl) URL.revokeObjectURL(lastUrl);

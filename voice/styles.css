@@ -657,3 +657,28 @@ input[type="range"] {
     transition-duration: 0.001ms !important;
   }
 }
+.download-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(47, 91, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(47, 91, 255, 0.06);
+}
+.download-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.download-box-head strong {
+  font-size: 15px;
+}
+.download-box.ready {
+  border-color: rgba(16, 163, 127, 0.35);
+  background: rgba(16, 163, 127, 0.08);
+}
+#downloadLinkTts[hidden] { display: none !important; }
+#downloadLinkTts {
+  text-decoration: none;
+}
