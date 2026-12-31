@@ -189,7 +189,7 @@ function populateNeuralVoices() {
   }
 
   neuralForLang = true;
-  setVoiceMode('Neural');
+  setVoiceMode('Natural');
 
   pool.forEach((voice) => {
     const option = document.createElement('option');
@@ -198,7 +198,11 @@ function populateNeuralVoices() {
     els.voice.append(option);
   });
 
-  const selected = pool.find((voice) => voice.voice === previous) || pool[0];
+  const preferredByLang = {
+    'hi-IN': 'hi-IN-SwaraNeural',
+  };
+  const preferred = pool.find((voice) => voice.voice === preferredByLang[lang]);
+  const selected = pool.find((voice) => voice.voice === previous) || preferred || pool[0];
   els.voice.value = selected.voice;
 }
 
@@ -276,11 +280,20 @@ function revokeDownload() {
     lastDownloadUrl = null;
   }
   lastDownloadName = null;
-  if (els.downloadTtsBtn) els.downloadTtsBtn.disabled = true;
+  if (els.downloadTtsBtn) {
+    els.downloadTtsBtn.disabled = false;
+    els.downloadTtsBtn.title = 'Download MP3 (pehle play/generate hoga agar ready nahi hai)';
+  }
 }
 
-function downloadSpeech() {
-  if (!lastDownloadUrl) return;
+async function downloadSpeech() {
+  if (!lastDownloadUrl) {
+    await speakText(els.ttsText.value, els.ttsStatus);
+    if (!lastDownloadUrl) {
+      setStatus(els.ttsStatus, 'Download ke liye natural neural voice use ho rahi ho to hi MP3 banega. "Speak" dabakar dekho.');
+      return;
+    }
+  }
   const link = document.createElement('a');
   link.href = lastDownloadUrl;
   link.download = lastDownloadName || `voice-${Date.now()}.mp3`;
