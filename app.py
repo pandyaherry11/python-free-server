@@ -206,7 +206,7 @@ code{{background:#0f172a;padding:2px 8px;border-radius:6px}}
 <div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>2100+ live channels — Sports, Movies, TV Shows, News, Music, Kids sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
 <div class="app"><span class="num">2</span><h2>📊 Hari Excel</h2><p>Online Excel sheet — banao, save karo, kahin se bhi kholo</p><a class="btn" href="/excel">📊 Excel Kholo</a></div>
 <div class="app"><span class="num">3</span><h2>🎬 Movie Store</h2><p>Apni movies ki list — naam search karke dekho/download karo</p><a class="btn" href="/movies">🎬 Movies Dekho</a></div>
-<div class="app"><span class="num">4</span><h2>VoiceKit</h2><p>Type text, neural voice se sunco, record karo, aur MP3 download karo.</p><a class="btn" href="/voice">VoiceKit Kholo</a></div>
+<div class="app"><span class="num">4</span><h2>VoiceKit</h2><p>Type text, neural voice se sunco, record karo, aur MP3 download karo.</p><a class="btn" href="/voice/">VoiceKit Kholo</a></div>
 </div>
 <p class="small">Server time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code><br><br>
 Chhote links: <a href="/api/health">/api/health</a> · <a href="/api/time">/api/time</a> · <a href="/api/echo?msg=hello">/api/echo</a></p>
@@ -282,7 +282,11 @@ a{{color:#38bdf8}}</style></head>
         elif p.path == "/api/tts":
             self.handle_tts({key: values[0] if isinstance(values, list) and values else values for key, values in q.items()})
             return
-        elif p.path in ("/voice", "/voice/"):
+        elif p.path == "/voice":
+            self.send_response(302)
+            self.send_header("Location", "/voice/")
+            self.end_headers()
+        elif p.path == "/voice/":
             self.send_file("index.html")
         elif p.path.startswith("/voice/"):
             self.send_file(p.path[len("/voice/"):])
