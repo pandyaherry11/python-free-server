@@ -294,12 +294,39 @@ async function downloadSpeech() {
       return;
     }
   }
+
+  const name = lastDownloadName || `voice-${Date.now()}.mp3`;
+
+  try {
+    const response = await fetch(lastDownloadUrl);
+    const blob = await response.blob();
+    const file = new File([blob], name, { type: 'audio/mpeg' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: 'VoiceKit MP3',
+        text: 'Aapki voice MP3',
+      });
+      setStatus(els.ttsStatus, 'MP3 share/save ready.');
+      return;
+    }
+  } catch (error) {
+    // If share was cancelled or not supported, fall back to direct download.
+    if (error && error.name === 'AbortError') {
+      setStatus(els.ttsStatus, 'Share cancel ho gaya.');
+      return;
+    }
+  }
+
   const link = document.createElement('a');
   link.href = lastDownloadUrl;
-  link.download = lastDownloadName || `voice-${Date.now()}.mp3`;
+  link.download = name;
+  link.rel = 'noopener';
   document.body.append(link);
   link.click();
   link.remove();
+  setStatus(els.ttsStatus, 'Download shuru ho gaya. Agar phone me na ho to Share/Save option use karo.');
 }
 
 function stopAudio() {
