@@ -113,25 +113,38 @@ def live_url(key):
     return "https://www.youtube.com/@" + LIVE_CHANNELS[key]["handle"] + "/live"
 
 
-def resolve_live(handle):
+_live_debug = {}
+
+
+def resolve_live(handle, debug=False):
     """Return current live videoId for the channel handle, or None."""
     now = time.time()
     hit = _live_cache.get(handle)
-    if hit and now - hit[0] < LIVE_CACHE_SECONDS:
+    if hit and now - hit[0] < LIVE_CACHE_SECONDS and not debug:
         return hit[1]
 
     video_id = None
+    info = {}
     try:
         req = urllib.request.Request("https://www.youtube.com/@" + handle + "/live", headers=LIVE_HEADERS)
         with urllib.request.urlopen(req, timeout=8, context=CTX) as resp:
             page = resp.read().decode("utf-8", "ignore")
+            info["status"] = resp.status
+            info["final_url"] = resp.url
         match = _live_canonical.search(page)
+        info["len"] = len(page)
+        info["canonical"] = match.group(1) if match else None
+        info["isLiveNow"] = '"isLiveNow":true' in page
+        info["title"] = (re.search(r"<title>(.*?)</title>", page, re.S).group(1)[:160] if re.search(r"<title>(.*?)</title>", page, re.S) else None)
+        info["consent"] = "consent" in page.lower()[:5000]
         if match and '"isLiveNow":true' in page:
             video_id = match.group(1)
-    except Exception:
-        video_id = None
+    except Exception as exc:
+        info["error"] = repr(exc)
 
-    _live_cache[handle] = (now, video_id)
+    _live_debug[handle] = info
+    if not debug:
+        _live_cache[handle] = (now, video_id)
     return video_id
 
 
@@ -283,7 +296,8 @@ class Handler(BaseHTTPRequestHandler):
             if not ch:
                 self.send_json({"ok": False, "error": "unknown channel"}, 404)
                 return
-            video_id = resolve_live(ch["handle"])
+            dbg = q.get("debug", ["0"])[0] == "1"
+            video_id = resolve_live(ch["handle"], debug=dbg)
             if not video_id:
                 self.send_json({
                     "ok": False,
@@ -291,6 +305,7 @@ class Handler(BaseHTTPRequestHandler):
                     "name": ch["name"],
                     "url": live_url(key),
                     "error": "Channel abhi live nahi hai",
+                    **({"debug": _live_debug.get(ch["handle"])} if dbg else {}),
                 })
                 return
             self.send_json({
@@ -300,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
                 "videoId": video_id,
                 "embed": "https://www.youtube.com/embed/" + video_id + "?autoplay=1&rel=0",
                 "url": live_url(key),
+                **({"debug": _live_debug.get(ch["handle"])} if dbg else {}),
             })
         elif p.path == "/api/health":
             self.send_json({"status": "ok", "server": "python-free", "uptime_check": datetime.now(timezone.utc).isoformat()})
