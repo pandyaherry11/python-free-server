@@ -60,6 +60,16 @@
     .btn-primary:hover { background: #90aaff; }
     .btn-ghost { border-color: var(--line); color: var(--text); background: transparent; }
     .btn-ghost:hover { border-color: #3a4a7a; background: rgba(255,255,255,0.03); }
+    .ig-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(135deg, rgba(240,148,51,.16), rgba(220,39,67,.20), rgba(188,24,136,.22));
+      color: var(--text); font-weight: 600; font-size: 0.9rem; white-space: nowrap;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    }
+    .ig-link:hover { border-color: #e1306c; color: #fff; transform: translateY(-1px); }
+    .ig-link svg { width: 16px; height: 16px; flex: none; }
 
     /* Hero */
     .hero { padding-top: 88px; padding-bottom: 56px; }
@@ -169,7 +179,11 @@
       <nav class="nav-links">
         <a class="hide-mobile" href="#projects">Apps</a>
         <a class="hide-mobile" href="#about">About</a>
-        <a class="btn btn-ghost" href="#contact">Contact</a>
+        <a class="ig-link" href="https://www.instagram.com/hari_pandya_/" target="_blank" rel="noopener" aria-label="Instagram: @hari_pandya_">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><line x1="17.5" y1="6.5" x2="17.5" y2="6.5"/></svg>
+          <span>@hari_pandya_</span>
+        </a>
+        <a class="btn btn-ghost hide-mobile" href="#contact">Contact</a>
       </nav>
     </div>
   </header>
