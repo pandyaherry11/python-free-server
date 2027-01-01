@@ -137,6 +137,15 @@ def resolve_live(handle, debug=False):
         info["isLiveNow"] = '"isLiveNow":true' in page
         info["title"] = (re.search(r"<title>(.*?)</title>", page, re.S).group(1)[:160] if re.search(r"<title>(.*?)</title>", page, re.S) else None)
         info["consent"] = "consent" in page.lower()[:5000]
+        info["og_title"] = (re.search(r'<meta property="og:title" content="([^"]*)"', page).group(1)[:160] if re.search(r'<meta property="og:title" content="([^"]*)"', page) else None)
+        info["og_video"] = (re.search(r'<meta property="og:video:url" content="([^"]*)"', page).group(1)[:200] if re.search(r'<meta property="og:video:url" content="([^"]*)"', page) else None)
+        pidx = page.find('"playabilityStatus"')
+        info["playability"] = page[pidx:pidx+360] if pidx >= 0 else None
+        vidx = page.find('"videoDetails"')
+        info["videoDetails"] = page[vidx:vidx+260] if vidx >= 0 else None
+        low = page.lower()
+        info["markers"] = {k: (k in low) for k in ["not a bot", "not available in your country", "before you continue", "unavailable", "sign in to confirm", "livebroadcastdetails", "islivenow", "watch?v=", "this live event will begin", "live stream"]}
+        info["counts"] = {"videoId": page.count('"videoId":"'), "isLiveNowTrue": page.count('"isLiveNow":true'), "isLiveTrue": page.count('"isLive":true')}
         if match and '"isLiveNow":true' in page:
             video_id = match.group(1)
     except Exception as exc:
