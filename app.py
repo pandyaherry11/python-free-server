@@ -4,7 +4,7 @@ Free Python Server - No dependencies (sirf Python stdlib)
 Render / Railway / Fly.io / PythonAnywhere par free chalega.
 URL free milega: https://your-name.onrender.com
 """
-import os, json, html, io, asyncio
+import os, json, io, asyncio, time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote, urljoin
@@ -47,16 +47,6 @@ def rewrite_playlist(text, base):
             out.append(line)
     return ('\n'.join(out) + '\n').encode('utf-8')
 
-def load_movies():
-    """movies.json se movie list padho - nahi mili to khaali list."""
-    try:
-        with open(os.path.join(BASE_DIR, "movies.json"), encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
 def load_voices():
     try:
         with open(VOICES_FILE, encoding="utf-8") as handle:
@@ -64,6 +54,85 @@ def load_voices():
         return voices if isinstance(voices, list) else []
     except Exception:
         return []
+
+
+# ---------- Live TV (official YouTube live streams) ----------
+LIVE_CHANNELS = {
+    "ddnews": {"name": "DD News", "handle": "DDNews", "category": "News"},
+    "ddindia": {"name": "DD India", "handle": "DDIndia", "category": "News"},
+    "sansadtv": {"name": "Sansad TV", "handle": "sansadtv", "category": "Parliament"},
+    "ddkisan": {"name": "DD Kisan", "handle": "DDKisan", "category": "Kisan"},
+    "aajtak": {"name": "Aaj Tak", "handle": "AajTak", "category": "Hindi News"},
+    "abpnews": {"name": "ABP News", "handle": "ABPNews", "category": "Hindi News"},
+    "republicbharat": {"name": "Republic Bharat", "handle": "RepublicBharat", "category": "Hindi News"},
+    "zeenews": {"name": "Zee News", "handle": "ZeeNews", "category": "Hindi News"},
+    "news18india": {"name": "News18 India", "handle": "News18India", "category": "Hindi News"},
+    "indiatv": {"name": "India TV", "handle": "IndiaTV", "category": "Hindi News"},
+    "ndtvindia": {"name": "NDTV India", "handle": "NDTVIndia", "category": "Hindi News"},
+    "tv9bharatvarsh": {"name": "TV9 Bharatvarsh", "handle": "TV9Bharatvarsh", "category": "Hindi News"},
+    "ndtv": {"name": "NDTV 24x7", "handle": "NDTV", "category": "English News"},
+    "indiatoday": {"name": "India Today", "handle": "indiatoday", "category": "News"},
+    "wion": {"name": "WION", "handle": "WION", "category": "World News"},
+    "zeebusiness": {"name": "Zee Business", "handle": "ZeeBusiness", "category": "Business"},
+    "etnow": {"name": "ET Now", "handle": "ETNow", "category": "Business"},
+    "moneycontrol": {"name": "Moneycontrol", "handle": "moneycontrol", "category": "Business"},
+    "timesnow": {"name": "Times Now", "handle": "TimesNow", "category": "English News"},
+    "mirrornow": {"name": "Mirror Now", "handle": "MirrorNow", "category": "English News"},
+    "firstpost": {"name": "Firstpost", "handle": "Firstpost", "category": "News"},
+    "ddbharati": {"name": "DD Bharati", "handle": "DDBharati", "category": "Culture"},
+    "zee24taas": {"name": "Zee 24 Taas", "handle": "Zee24Taas", "category": "Marathi News"},
+    "tv9kannada": {"name": "TV9 Kannada", "handle": "TV9Kannada", "category": "Kannada News"},
+    "news18tamilnadu": {"name": "News18 Tamil Nadu", "handle": "News18TamilNadu", "category": "Tamil News"},
+    "news18kannada": {"name": "News18 Kannada", "handle": "News18Kannada", "category": "Kannada News"},
+    # Movies (official YouTube channels — live movie streams)
+    "dishoomfilms": {"name": "Dishoom Films", "handle": "DishoomFilms", "category": "Movies"},
+    "angeldigital": {"name": "Angel Digital Bangla Movies", "handle": "BengaliMoviesAngelDigital", "category": "Movies"},
+    "icinemashows": {"name": "iCinema Bangla Movies", "handle": "iCinemashows", "category": "Movies"},
+    "airbudtv": {"name": "Air Bud TV Movies", "handle": "airbudtv", "category": "Movies"},
+    "cctv6english": {"name": "China Movie Channel", "handle": "CCTV6-English", "category": "Movies"},
+    "disneychannel": {"name": "Disney Channel Movie", "handle": "disneychannel", "category": "Movies"},
+    "barbie": {"name": "Barbie Movie", "handle": "Barbie", "category": "Movies"},
+    "mylittlepony": {"name": "My Little Pony Movies", "handle": "MyLittlePonyOfficial", "category": "Movies"},
+    "benandholly": {"name": "Ben & Holly Movie", "handle": "BenAndHollysLittleKingdom", "category": "Movies"},
+    "ben10": {"name": "Ben 10 Movie", "handle": "Ben10", "category": "Movies"},
+}
+
+LIVE_HEADERS = {
+    "User-Agent": UA,
+    "Accept-Language": "en-US,en;q=0.9",
+    "Cookie": "CONSENT=YES+cb",
+}
+LIVE_CACHE_SECONDS = 60
+_live_cache = {}
+_live_canonical = re.compile(
+    r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"'
+)
+
+
+def live_url(key):
+    return "https://www.youtube.com/@" + LIVE_CHANNELS[key]["handle"] + "/live"
+
+
+def resolve_live(handle):
+    """Return current live videoId for the channel handle, or None."""
+    now = time.time()
+    hit = _live_cache.get(handle)
+    if hit and now - hit[0] < LIVE_CACHE_SECONDS:
+        return hit[1]
+
+    video_id = None
+    try:
+        req = urllib.request.Request("https://www.youtube.com/@" + handle + "/live", headers=LIVE_HEADERS)
+        with urllib.request.urlopen(req, timeout=8, context=CTX) as resp:
+            page = resp.read().decode("utf-8", "ignore")
+        match = _live_canonical.search(page)
+        if match and '"isLiveNow":true' in page:
+            video_id = match.group(1)
+    except Exception:
+        video_id = None
+
+    _live_cache[handle] = (now, video_id)
+    return video_id
 
 
 async def synthesize_audio(text, voice, rate, pitch):
@@ -95,9 +164,17 @@ class Handler(BaseHTTPRequestHandler):
         body = html.encode()
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def send_page(self, filename):
+        try:
+            with open(os.path.join(BASE_DIR, filename), encoding="utf-8") as f:
+                self.send_html(f.read())
+        except FileNotFoundError:
+            self.send_json({"error": filename + " nahi mili"}, 404)
 
     def send_audio(self, data):
         self.send_response(200)
@@ -185,83 +262,45 @@ class Handler(BaseHTTPRequestHandler):
         p = urlparse(self.path)
         q = parse_qs(p.query)
 
-        if p.path == "/":
-            name = q.get("name", ["Dost"])[0]
-            self.send_html(f"""<!doctype html><html lang="hi"><head><meta charset="utf-8">
-<title>Free Python Server — Sab Apps Ek Jagah</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;text-align:center;padding:32px 16px 48px;margin:0}}
-.wrap{{max-width:900px;margin:auto}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}}
-.app{{background:#1e293b;border-radius:18px;padding:24px 18px;text-align:center}}
-.num{{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#38bdf8;color:#0f172a;font-weight:900;font-size:19px;margin-bottom:10px}}
-.app h2{{margin:6px 0 8px;font-size:21px}}
-.app p{{color:#94a3b8;font-size:14px;min-height:38px}}
-.btn{{display:inline-block;margin-top:10px;background:#38bdf8;color:#0f172a;font-weight:800;text-decoration:none;border-radius:12px;padding:12px 22px}}
-.small{{font-size:13px;color:#94a3b8}} .small a{{color:#38bdf8}}
-code{{background:#0f172a;padding:2px 8px;border-radius:6px}}
-</style></head>
-<body><div class="wrap"><h1>✅ Python Server Online Hai!</h1>
-<p>Hello <b>{name}</b>! Sab apps ek hi jagah — number chuno aur kholo:</p>
-<div class="grid">
-<div class="app"><span class="num">1</span><h2>📺 TV Dekho Live</h2><p>2100+ live channels — Sports, Movies, TV Shows, News, Music, Kids sab categories</p><a class="btn" href="/tv?proxy=1">▶ TV Chalao</a></div>
-<div class="app"><span class="num">2</span><h2>📊 Hari Excel</h2><p>Online Excel sheet — banao, save karo, kahin se bhi kholo</p><a class="btn" href="/excel">📊 Excel Kholo</a></div>
-<div class="app"><span class="num">3</span><h2>🎬 Movie Store</h2><p>Apni movies ki list — naam search karke dekho/download karo</p><a class="btn" href="/movies">🎬 Movies Dekho</a></div>
-<div class="app"><span class="num">4</span><h2>VoiceKit</h2><p>Type text, neural voice se sunco, record karo, aur MP3 download karo.</p><a class="btn" href="/voice/">VoiceKit Kholo</a></div>
-</div>
-<p class="small">Server time (UTC): <code>{datetime.now(timezone.utc).isoformat()}</code><br><br>
-Chhote links: <a href="/api/health">/api/health</a> · <a href="/api/time">/api/time</a> · <a href="/api/echo?msg=hello">/api/echo</a></p>
-</div></body></html>""")
+        if p.path in ("/", "/portfolio"):
+            self.send_page("index.html")
         elif p.path == "/excel":
-            try:
-                with open(os.path.join(BASE_DIR, "index.html"), encoding="utf-8") as f:
-                    self.send_html(f.read())
-            except FileNotFoundError:
-                self.send_json({"error": "index.html nahi mili"}, 404)
+            self.send_page("excel.html")
         elif p.path == "/tv":
-            try:
-                with open(os.path.join(BASE_DIR, "tv.html"), encoding="utf-8") as f:
-                    self.send_html(f.read())
-            except FileNotFoundError:
-                self.send_json({"error": "tv.html nahi mili"}, 404)
+            self.send_page("tv.html")
         elif p.path == "/proxy":
             self.handle_proxy(q)
-        elif p.path == "/movies":
-            movies = load_movies()
-            term = q.get("q", [""])[0].lower()
-            if term:
-                movies = [m for m in movies if term in str(m.get("title", "")).lower()]
-            cards = ""
-            for m in movies:
-                title = html.escape(str(m.get("title", "Untitled")))
-                year = html.escape(str(m.get("year", "")))
-                size = html.escape(str(m.get("size", "")))
-                qual = html.escape(str(m.get("quality", "")))
-                link = html.escape(str(m.get("link", "#")), quote=True)
-                cards += f"""<div class="card"><div class="poster">🎬</div><h3>{title}</h3>
-<p class="meta">{year} &nbsp;•&nbsp; {qual} &nbsp;•&nbsp; {size}</p>
-<a class="btn" href="{link}" target="_blank" rel="noopener">▶ Watch / Download</a></div>"""
-            if not cards:
-                cards = '<p class="meta">Abhi koi movie nahi hai. movies.json me movie jodo — README dekho.</p>'
-            self.send_html(f"""<!doctype html><html lang="hi"><head><meta charset="utf-8">
-<title>🎬 Movie Store</title><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:24px 16px 48px}}
-h1{{text-align:center}} .sub{{text-align:center;color:#94a3b8}}
-form{{text-align:center;margin:20px 0}} input{{padding:12px 16px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;width:min(420px,85vw);font-size:16px}}
-button{{padding:12px 20px;border-radius:999px;border:none;background:#38bdf8;font-weight:800;cursor:pointer}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;max-width:960px;margin:auto}}
-.card{{background:#1e293b;border-radius:16px;padding:20px;text-align:center}}
-.poster{{font-size:52px}} .meta{{color:#94a3b8;font-size:13px}}
-.btn{{display:inline-block;background:#16a34a;color:#fff;text-decoration:none;font-weight:800;padding:10px 18px;border-radius:999px;margin-top:8px}}
-a{{color:#38bdf8}}</style></head>
-<body><h1>🎬 Movie Store</h1><p class="sub">{len(movies)} movie(s) mili &nbsp;•&nbsp; <a href="/">🏠 Home</a></p>
-<form method="get" action="/movies"><input name="q" placeholder="Movie ka naam search karo…" value="{html.escape(term, quote=True)}"> <button>Search</button></form>
-<div class="grid">{cards}</div></body></html>""")
-        elif p.path == "/api/movies":
-            movies = load_movies()
-            term = q.get("q", [""])[0].lower()
-            if term:
-                movies = [m for m in movies if term in str(m.get("title", "")).lower()]
-            self.send_json({"total": len(movies), "movies": movies})
+        elif p.path == "/api/live/channels":
+            self.send_json({
+                "channels": [
+                    {"key": key, "name": ch["name"], "category": ch["category"], "url": live_url(key)}
+                    for key, ch in LIVE_CHANNELS.items()
+                ]
+            })
+        elif p.path.startswith("/api/live/"):
+            key = p.path[len("/api/live/"):].strip("/")
+            ch = LIVE_CHANNELS.get(key)
+            if not ch:
+                self.send_json({"ok": False, "error": "unknown channel"}, 404)
+                return
+            video_id = resolve_live(ch["handle"])
+            if not video_id:
+                self.send_json({
+                    "ok": False,
+                    "key": key,
+                    "name": ch["name"],
+                    "url": live_url(key),
+                    "error": "Channel abhi live nahi hai",
+                })
+                return
+            self.send_json({
+                "ok": True,
+                "key": key,
+                "name": ch["name"],
+                "videoId": video_id,
+                "embed": "https://www.youtube.com/embed/" + video_id + "?autoplay=1&rel=0",
+                "url": live_url(key),
+            })
         elif p.path == "/api/health":
             self.send_json({"status": "ok", "server": "python-free", "uptime_check": datetime.now(timezone.utc).isoformat()})
         elif p.path == "/api/time":

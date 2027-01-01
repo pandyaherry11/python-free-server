@@ -4,6 +4,7 @@ const els = {
   lang: $('langSelect'),
   voice: $('voiceSelect'),
   voiceMode: $('voiceMode'),
+  voiceHint: $('voiceHint'),
   rate: $('rate'),
   rateOut: $('rateOut'),
   pitch: $('pitch'),
@@ -40,10 +41,11 @@ const els = {
 };
 
 const PHRASES = [
+  'नमस्ते दोस्तों! कैसे हो आप सब?',
   'Namaste! Kaise hain aap?',
-  'This is a voice test.',
+  'Kya baat hai! Aaj mausam kitna accha hai.',
+  'Hey guys, this is a natural voice test.',
   'Meeting at 10 AM sharp.',
-  'Please call me back tomorrow.',
 ];
 
 const synth = window.speechSynthesis || null;
@@ -53,7 +55,8 @@ const supportsSTT = typeof SpeechRecognition !== 'undefined';
 let deviceVoices = [];
 let neuralVoices = [];
 let neuralBackend = false;
-let neuralForLang = false;
+let neuralLoading = null;
+let manualVoicePick = null;
 let ttsGeneration = 0;
 let currentAudio = null;
 let activeUrl = null;
@@ -133,6 +136,7 @@ function renderPhrases() {
       els.ttsText.value = phrase;
       revokeDownload();
       setStatus(els.ttsStatus, '');
+      updateVoiceHint();
     });
     els.phraseChips.append(chip);
   });
@@ -142,94 +146,250 @@ function setVoiceMode(mode) {
   if (els.voiceMode) els.voiceMode.textContent = mode;
 }
 
-function populateDeviceVoices() {
-  deviceVoices = synth ? synth.getVoices() || [] : [];
+const AUTO_VOICE = '__auto__';
 
-  const lang = els.lang.value;
-  const base = lang.split('-')[0].toLowerCase();
-  const exact = deviceVoices.filter((voice) => voice.lang && voice.lang.toLowerCase() === lang.toLowerCase());
-  const matchingBase = deviceVoices.filter((voice) => voice.lang && voice.lang.toLowerCase().startsWith(base));
-  const pool = exact.length ? exact : matchingBase.length ? matchingBase : null;
+const LANG_LABELS = {
+  'hi-IN': 'Hindi',
+  'en-US': 'English (US)',
+  'en-GB': 'English (UK)',
+  'en-IN': 'English (India)',
+  'mr-IN': 'Marathi',
+  'gu-IN': 'Gujarati',
+  'pa-IN': 'Punjabi',
+  'bn-IN': 'Bengali',
+  'ta-IN': 'Tamil',
+  'te-IN': 'Telugu',
+};
 
-  const previous = els.voice.value;
-  els.voice.replaceChildren();
+const MULTILINGUAL_VOICES = [
+  'en-US-AvaMultilingualNeural',
+  'en-US-EmmaMultilingualNeural',
+  'en-US-AndrewMultilingualNeural',
+  'en-US-BrianMultilingualNeural',
+];
 
-  if (!pool || !pool.length) {
-    const option = document.createElement('option');
-    option.value = '';
-    option.textContent = 'System default voice';
-    els.voice.append(option);
-    els.voice.value = '';
-    return;
-  }
+// Curated descriptions for the most natural / human-sounding voices.
+const VOICE_INFO = {
+  'en-US-AvaMultilingualNeural': { name: 'Ava', tag: 'Natural Female · Hindi/English', note: 'Ava — newest natural multilingual voice. Hindi, English aur Hinglish me insaan jaisi bolti hai.' },
+  'en-US-EmmaMultilingualNeural': { name: 'Emma', tag: 'Natural Female · Hindi/English', note: 'Emma — newest natural voice, warm aur expressive.' },
+  'en-US-AndrewMultilingualNeural': { name: 'Andrew', tag: 'Natural Male · Hindi/English', note: 'Andrew — newest natural male voice, conversational.' },
+  'en-US-BrianMultilingualNeural': { name: 'Brian', tag: 'Natural Male · Hindi/English', note: 'Brian — newest natural male voice, friendly tone.' },
+  'hi-IN-SwaraNeural': { name: 'Swara', tag: 'Hindi Female (Native)', note: 'Swara — native Hindi voice (female), Devanagari text ke liye best.' },
+  'hi-IN-MadhurNeural': { name: 'Madhur', tag: 'Hindi Male (Native)', note: 'Madhur — native Hindi voice (male), Devanagari text ke liye best.' },
+  'en-IN-NeerjaExpressiveNeural': { name: 'Neerja Expressive', tag: 'Indian English Female (Hinglish)', note: 'Neerja Expressive — Indian English voice; Hinglish me sabse natural lagti hai.' },
+  'en-IN-NeerjaNeural': { name: 'Neerja', tag: 'Indian English Female', note: 'Neerja — Indian English female voice.' },
+  'en-IN-PrabhatNeural': { name: 'Prabhat', tag: 'Indian English Male', note: 'Prabhat — Indian English male voice.' },
+  'en-US-AvaNeural': { name: 'Ava', tag: 'US English Female', note: 'Ava — natural US English female voice.' },
+  'en-US-EmmaNeural': { name: 'Emma', tag: 'US English Female', note: 'Emma — natural US English female voice.' },
+  'en-US-AndrewNeural': { name: 'Andrew', tag: 'US English Male', note: 'Andrew — natural US English male voice.' },
+  'en-US-BrianNeural': { name: 'Brian', tag: 'US English Male', note: 'Brian — natural US English male voice.' },
+  'en-GB-HollieNeural': { name: 'Hollie', tag: 'British English Female', note: 'Hollie — natural British English female voice.' },
+  'en-GB-OliverNeural': { name: 'Oliver', tag: 'British English Male', note: 'Oliver — natural British English male voice.' },
+  'en-AU-WilliamMultilingualNeural': { name: 'William', tag: 'Natural Male · Multilingual', note: 'William — natural multilingual male voice (Australian English base).' },
+  'ko-KR-HyunsuMultilingualNeural': { name: 'Hyunsu', tag: 'Natural Male · Multilingual', note: 'Hyunsu — natural multilingual male voice (Korean base).' },
+};
 
-  pool.forEach((voice) => {
-    const option = document.createElement('option');
-    option.value = voice.voiceURI;
-    option.textContent = `${voice.name} (${voice.lang})`;
-    els.voice.append(option);
-  });
-
-  const selected = pool.find((voice) => voice.voiceURI === previous) || pool[0];
-  els.voice.value = selected.voiceURI;
+function langBase(lang) {
+  return String(lang || '').split('-')[0].toLowerCase();
 }
 
-function populateNeuralVoices() {
+function voicePretty(voice, gender) {
+  const info = VOICE_INFO[voice];
+  if (info) return info;
+  const parts = String(voice || '').split('-');
+  const langCode = parts.length >= 2 ? `${parts[0]}-${parts[1]}` : '';
+  const short = String(voice || '').replace(/^[a-z]{2,3}-[A-Z]{2}-/, '').replace(/MultilingualNeural$|Neural$/, '');
+  const langName = LANG_LABELS[langCode] || langCode || 'Neural';
+  const g = gender ? ` · ${gender}` : '';
+  return {
+    name: short,
+    tag: `${langName}${g}`.trim(),
+    note: `${short} — ${langName}${gender ? ` (${gender})` : ''} neural voice.`,
+  };
+}
+
+function preferredOrder(lang) {
+  const nativeByBase = {
+    hi: ['hi-IN-SwaraNeural', 'hi-IN-MadhurNeural'],
+    mr: ['mr-IN-AarohiNeural', 'mr-IN-ManoharNeural'],
+    gu: ['gu-IN-DhwaniNeural', 'gu-IN-NiranjanNeural'],
+    bn: ['bn-IN-TanishaaNeural', 'bn-IN-BashkarNeural'],
+    ta: ['ta-IN-PallaviNeural', 'ta-IN-ValluvarNeural'],
+    te: ['te-IN-ShrutiNeural', 'te-IN-MohanNeural'],
+  };
+  if (lang === 'en-IN') return ['en-IN-NeerjaExpressiveNeural', 'en-IN-NeerjaNeural', 'en-IN-PrabhatNeural', ...MULTILINGUAL_VOICES];
+  if (lang === 'en-US') return [...MULTILINGUAL_VOICES, 'en-US-AvaNeural', 'en-US-AndrewNeural', 'en-US-EmmaNeural', 'en-US-BrianNeural'];
+  if (lang === 'en-GB') return ['en-GB-HollieNeural', 'en-GB-OliverNeural', ...MULTILINGUAL_VOICES];
+  const natives = nativeByBase[langBase(lang)] || [];
+  return [...natives, ...MULTILINGUAL_VOICES];
+}
+
+// Auto mode: text ke script ke hisaab se sabse natural voice chunti hai.
+// - Devanagari / native script -> native neural voice (sahi pronunciation)
+// - Hinglish / Roman text -> expressive Indian English voice (Neerja Expressive)
+function resolveAutoVoice(text) {
   const lang = els.lang.value;
-  const base = lang.split('-')[0].toLowerCase();
-  const exact = neuralVoices.filter((voice) => voice.lang.toLowerCase() === lang.toLowerCase());
-  const matchingBase = neuralVoices.filter((voice) => voice.lang.toLowerCase().startsWith(base));
-  const pool = exact.length ? exact : matchingBase;
+  const content = String(text || '');
+  const hasDevanagari = /[\u0900-\u097F]/.test(content);
+  const hasGujarati = /[\u0A80-\u0AFF]/.test(content);
+  const hasBengali = /[\u0980-\u09FF]/.test(content);
+  const hasTamil = /[\u0B80-\u0BFF]/.test(content);
+  const hasTelugu = /[\u0C00-\u0C7F]/.test(content);
+  const hasGurmukhi = /[\u0A00-\u0A7F]/.test(content);
+  const available = (voice) => neuralVoices.some((item) => item.voice === voice);
+  const pick = (...list) => list.find((voice) => voice && available(voice)) || null;
 
-  const previous = els.voice.value;
-  els.voice.replaceChildren();
+  if (lang === 'hi-IN') {
+    if (hasDevanagari) return pick('hi-IN-SwaraNeural', 'en-US-AvaMultilingualNeural');
+    return pick('en-IN-NeerjaExpressiveNeural', 'hi-IN-SwaraNeural', 'en-US-AvaMultilingualNeural');
+  }
+  if (lang === 'en-IN') {
+    if (hasDevanagari) return pick('en-US-AvaMultilingualNeural', 'hi-IN-SwaraNeural');
+    return pick('en-IN-NeerjaExpressiveNeural', 'en-IN-NeerjaNeural', 'en-US-AvaMultilingualNeural');
+  }
+  if (lang === 'en-US') return pick('en-US-AvaMultilingualNeural', 'en-US-AvaNeural', 'en-US-AndrewMultilingualNeural');
+  if (lang === 'en-GB') {
+    if (hasDevanagari) return pick('en-US-AvaMultilingualNeural', 'en-GB-HollieNeural');
+    return pick('en-GB-HollieNeural', 'en-GB-OliverNeural', 'en-US-AvaMultilingualNeural');
+  }
+  if (lang === 'mr-IN') return hasDevanagari ? pick('mr-IN-AarohiNeural', 'hi-IN-SwaraNeural') : pick('en-IN-NeerjaExpressiveNeural', 'mr-IN-AarohiNeural');
+  if (lang === 'gu-IN') return hasGujarati ? pick('gu-IN-DhwaniNeural', 'en-US-AvaMultilingualNeural') : pick('en-IN-NeerjaExpressiveNeural', 'gu-IN-DhwaniNeural');
+  if (lang === 'bn-IN') return hasBengali ? pick('bn-IN-TanishaaNeural', 'en-US-AvaMultilingualNeural') : pick('en-IN-NeerjaExpressiveNeural', 'bn-IN-TanishaaNeural');
+  if (lang === 'ta-IN') return hasTamil ? pick('ta-IN-PallaviNeural', 'en-US-AvaMultilingualNeural') : pick('en-IN-NeerjaExpressiveNeural', 'ta-IN-PallaviNeural');
+  if (lang === 'te-IN') return hasTelugu ? pick('te-IN-ShrutiNeural', 'en-US-AvaMultilingualNeural') : pick('en-IN-NeerjaExpressiveNeural', 'te-IN-ShrutiNeural');
+  if (lang === 'pa-IN') return hasGurmukhi ? pick('en-US-AvaMultilingualNeural') : pick('en-IN-NeerjaExpressiveNeural', 'en-US-AvaMultilingualNeural');
+  return pick(...preferredOrder(lang), 'en-US-AvaMultilingualNeural', ...MULTILINGUAL_VOICES)
+    || (neuralVoices[0] && neuralVoices[0].voice)
+    || '';
+}
 
-  if (!pool.length) {
-    neuralForLang = false;
-    setVoiceMode('Device');
-    populateDeviceVoices();
+function refreshDeviceVoices() {
+  deviceVoices = synth ? synth.getVoices() || [] : [];
+}
+
+function devicePool() {
+  if (!synth || !deviceVoices.length) return [];
+  const lang = els.lang.value;
+  const base = langBase(lang);
+  const norm = (value) => String(value || '').toLowerCase().replace(/_/g, '-');
+  const exact = deviceVoices.filter((voice) => norm(voice.lang) === norm(lang));
+  const matchingBase = deviceVoices.filter((voice) => norm(voice.lang).startsWith(base));
+  return exact.length ? exact : matchingBase;
+}
+
+function deviceOptions() {
+  return devicePool().map((voice) => ({
+    value: voice.voiceURI,
+    text: `${voice.name} — Device (${voice.lang})`,
+    kind: 'device',
+  }));
+}
+
+function addVoiceGroup(label, items) {
+  if (!items.length) return;
+  const group = document.createElement('optgroup');
+  group.label = label;
+  items.forEach((item) => {
+    const option = document.createElement('option');
+    option.value = item.value;
+    option.textContent = item.text;
+    option.dataset.kind = item.kind;
+    group.append(option);
+  });
+  els.voice.append(group);
+}
+
+function selectedVoiceOption() {
+  const option = els.voice.selectedOptions && els.voice.selectedOptions[0];
+  if (!option) return null;
+  return {
+    value: option.value,
+    kind: option.dataset.kind || 'neural',
+    label: option.textContent,
+  };
+}
+
+function updateVoiceHint() {
+  if (!els.voiceHint) return;
+  const choice = selectedVoiceOption();
+  if (!choice || choice.kind === 'none' || !choice.value) {
+    els.voiceHint.textContent = '';
     return;
   }
-
-  neuralForLang = true;
+  if (choice.kind === 'auto') {
+    const picked = resolveAutoVoice(els.ttsText.value || 'Namaste! Kaise hain aap?');
+    const info = picked ? voicePretty(picked) : null;
+    els.voiceHint.textContent = info
+      ? `Auto: abhi ${info.name} (${info.tag}) — text ke hisaab se best natural voice.`
+      : 'Auto: text ke hisaab se best natural voice chunti hai.';
+    setVoiceMode(neuralBackend ? 'Natural' : 'Device');
+    return;
+  }
+  if (choice.kind === 'device') {
+    els.voiceHint.textContent = 'Device voice — browser ka offline voice, robotic lag sakti hai.';
+    setVoiceMode('Device');
+    return;
+  }
+  const info = voicePretty(choice.value);
+  els.voiceHint.textContent = info.note || '';
   setVoiceMode('Natural');
-
-  pool.forEach((voice) => {
-    const option = document.createElement('option');
-    option.value = voice.voice;
-    option.textContent = `${voice.name} (${voice.lang})`;
-    els.voice.append(option);
-  });
-
-  const preferredByLang = {
-    'hi-IN': 'hi-IN-SwaraNeural',
-  };
-  const preferred = pool.find((voice) => voice.voice === preferredByLang[lang]);
-  const selected = pool.find((voice) => voice.voice === previous) || preferred || pool[0];
-  els.voice.value = selected.voice;
 }
 
 function refreshVoices() {
-  if (!neuralBackend) {
-    setVoiceMode('Device');
-    populateDeviceVoices();
-    return;
-  }
-
+  refreshDeviceVoices();
+  const previous = els.voice.value;
   const lang = els.lang.value;
-  const base = lang.split('-')[0].toLowerCase();
-  const hasNeural = neuralVoices.some(
-    (voice) => voice.lang.toLowerCase() === lang.toLowerCase() || voice.lang.toLowerCase().startsWith(base),
-  );
+  els.voice.replaceChildren();
 
-  if (!hasNeural) {
-    neuralForLang = false;
-    setVoiceMode('Device');
-    populateDeviceVoices();
+  if (!neuralBackend || !neuralVoices.length) {
+    const devs = deviceOptions();
+    if (devs.length) addVoiceGroup('🎙️ Device voices (offline fallback)', devs);
+    else addVoiceGroup('', [{ value: '', text: 'No voice available', kind: 'none' }]);
+    const keep = manualVoicePick || previous;
+    if (keep && [...els.voice.options].some((option) => option.value === keep)) els.voice.value = keep;
+    else if (els.voice.options.length) els.voice.selectedIndex = 0;
+    updateVoiceHint();
     return;
   }
 
-  populateNeuralVoices();
+  const order = preferredOrder(lang);
+  const byVoice = new Map(neuralVoices.map((voice) => [voice.voice, voice]));
+  const natural = [];
+  order.forEach((id) => {
+    const voice = byVoice.get(id);
+    if (!voice) return;
+    const info = voicePretty(voice.voice, voice.gender);
+    natural.push({ value: voice.voice, text: `${info.name} — ${info.tag}`, kind: 'neural' });
+    byVoice.delete(id);
+  });
+
+  const sameLang = [...byVoice.values()].filter((voice) => String(voice.lang || '').toLowerCase() === lang.toLowerCase());
+  sameLang.forEach((voice) => byVoice.delete(voice.voice));
+  const more = sameLang.map((voice) => {
+    const info = voicePretty(voice.voice, voice.gender);
+    return { value: voice.voice, text: `${info.name} — ${info.tag}`, kind: 'neural' };
+  });
+
+  const otherMulti = [...byVoice.values()]
+    .filter((voice) => /multilingual/i.test(voice.voice))
+    .map((voice) => {
+      const langLabel = LANG_LABELS[voice.lang] || voice.lang || '';
+      const info = voicePretty(voice.voice, voice.gender);
+      return { value: voice.voice, text: `${info.name} — Multilingual (${langLabel})`, kind: 'neural' };
+    });
+
+  const autoItem = { value: AUTO_VOICE, text: '✨ Auto — Best Natural (recommended)', kind: 'auto' };
+  addVoiceGroup('⭐ Natural — insaan jaisi voice', [autoItem, ...natural]);
+  addVoiceGroup(`${LANG_LABELS[lang] || lang} — more voices`, more);
+  addVoiceGroup('🌐 Multilingual — kisi bhi bhasha me', otherMulti);
+  addVoiceGroup('🎙️ Device voices (offline fallback)', deviceOptions());
+
+  const has = (value) => [...els.voice.options].some((option) => option.value === value);
+  if (manualVoicePick && has(manualVoicePick)) els.voice.value = manualVoicePick;
+  else if (has(AUTO_VOICE)) els.voice.value = AUTO_VOICE;
+  else if (previous && has(previous)) els.voice.value = previous;
+  else els.voice.selectedIndex = 0;
+  updateVoiceHint();
 }
 
 function updateSpeechButtons() {
@@ -395,8 +555,9 @@ function playAudioChunk(url) {
 
 async function synthesizeChunk(text, voice, rate, pitch) {
   let lastError = null;
+  const retryDelays = [350, 800, 1500];
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch('/api/tts', {
         method: 'POST',
@@ -414,15 +575,32 @@ async function synthesizeChunk(text, voice, rate, pitch) {
         }
         const error = new Error(message);
         error.retryable = response.status >= 500 || response.status === 429;
+        error.voiceMismatch = /may not be able to speak this text/i.test(message);
         throw error;
       }
 
+      const type = response.headers.get('content-type') || '';
       const blob = await response.blob();
+      if (!blob.size || !type.toLowerCase().includes('audio')) {
+        let message = 'Neural voice response me audio nahi tha.';
+        try {
+          const data = JSON.parse(await blob.text());
+          if (data && data.error) message = data.error;
+        } catch (error) {
+          // keep the default message
+        }
+        const error = new Error(message);
+        error.retryable = true;
+        error.voiceMismatch = /may not be able to speak this text/i.test(message);
+        throw error;
+      }
+
       return { url: URL.createObjectURL(blob), blob };
     } catch (error) {
       lastError = error;
-      if (attempt === 0 && error.retryable) {
-        await new Promise((resolve) => window.setTimeout(resolve, 700));
+      const retryable = error.retryable || error instanceof TypeError;
+      if (attempt < retryDelays.length && retryable) {
+        await new Promise((resolve) => window.setTimeout(resolve, retryDelays[attempt]));
         continue;
       }
       throw error;
@@ -432,11 +610,13 @@ async function synthesizeChunk(text, voice, rate, pitch) {
   throw lastError;
 }
 
-async function speakNeural(text, target, generation) {
+async function speakNeural(text, target, generation, voiceId, auto) {
   revokeDownload();
   const chunks = splitTtsChunks(text);
   const rate = rateParam();
   const pitch = pitchParam();
+  const voice = voiceId || els.voice.value;
+  const pretty = voicePretty(voice);
   const chunkBlobs = [];
   let lastUrl = null;
 
@@ -444,8 +624,13 @@ async function speakNeural(text, target, generation) {
     for (let index = 0; index < chunks.length; index += 1) {
       if (generation !== ttsGeneration) return;
 
-      setStatus(target, index === 0 ? 'Generating natural voice…' : 'Preparing next line…');
-      const result = await synthesizeChunk(chunks[index], els.voice.value, rate, pitch);
+      setStatus(
+        target,
+        index === 0
+          ? (auto ? `Natural voice (${pretty.name}) generate ho rahi hai…` : 'Natural voice generate ho rahi hai…')
+          : 'Agli line generate ho rahi hai…',
+      );
+      const result = await synthesizeChunk(chunks[index], voice, rate, pitch);
       lastUrl = result.url;
       chunkBlobs.push(result.blob);
 
@@ -469,7 +654,7 @@ async function speakNeural(text, target, generation) {
 
     const downloadBlob = new Blob(chunkBlobs, { type: 'audio/mpeg' });
     lastDownloadUrl = URL.createObjectURL(downloadBlob);
-    const voiceSlug = els.voice.value
+    const voiceSlug = voice
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
@@ -531,9 +716,9 @@ function speakDevice(text, target) {
   if (synth.speaking || synth.pending) synth.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text);
-  const selectedVoice = els.voice.value
+  const selectedVoice = (els.voice.value
     ? deviceVoices.find((voice) => voice.voiceURI === els.voice.value)
-    : null;
+    : null) || devicePool()[0] || null;
   if (selectedVoice) utterance.voice = selectedVoice;
   utterance.lang = els.lang.value;
   utterance.rate = Number(els.rate.value);
@@ -590,28 +775,77 @@ async function speakText(text, statusElement) {
   revokeDownload();
 
   if (synth && (synth.speaking || synth.pending)) synth.cancel();
-  speechGeneration += 1;
+  const runToken = ++speechGeneration;
 
-  if (neuralBackend && neuralForLang) {
+  utteranceActive = true;
+  speechStatusEl = target;
+  els.stopBtn.disabled = false;
+
+  // Render free server neend se uthta hai - pehli baar natural voices load hone me time lag sakta hai.
+  // Isliye pehle wait karo, phir hi decide karo ki neural voice use karni hai ya device fallback.
+  if (!neuralBackend) {
+    setStatus(target, 'Natural voice load ho rahi hai… thoda ruko.');
+    const ok = await loadNeuralVoices();
+    if (runToken !== speechGeneration) return;
+    if (ok) refreshVoices();
+  }
+  if (runToken !== speechGeneration) return;
+
+  const choice = selectedVoiceOption();
+  const wantsDevice = (choice && choice.kind === 'device') || !neuralBackend || !neuralVoices.length;
+
+  if (!wantsDevice) {
+    const auto = !!(choice && choice.kind === 'auto') || !choice;
+    let voiceId = auto ? resolveAutoVoice(clean) : choice.value;
+    if (!voiceId) voiceId = resolveAutoVoice(clean) || (neuralVoices[0] && neuralVoices[0].voice);
+    if (voiceId && !neuralVoices.some((voice) => voice.voice === voiceId)) {
+      voiceId = resolveAutoVoice(clean) || voiceId;
+    }
+
     const generation = ++ttsGeneration;
-    utteranceActive = true;
-    speechStatusEl = target;
-    els.stopBtn.disabled = false;
-    setStatus(target, 'Generating natural voice…');
-
     try {
-      await speakNeural(clean, target, generation);
+      await speakNeural(clean, target, generation, voiceId, auto);
       return;
     } catch (error) {
       if (generation !== ttsGeneration) return;
+
+      // Agar chuni hui voice is script ko bol hi nahi sakti (jaise Neerja + Devanagari),
+      // to Auto wali natural voice se ek baar retry karo.
+      if (error && error.voiceMismatch && !auto) {
+        const fallbackVoice = resolveAutoVoice(clean);
+        if (fallbackVoice && fallbackVoice !== voiceId) {
+          const retryGeneration = ++ttsGeneration;
+          setStatus(target, `Ye voice is text ko nahi bol sakti — ${voicePretty(fallbackVoice).name} se try kar rahe hain…`);
+          try {
+            await speakNeural(clean, target, retryGeneration, fallbackVoice, true);
+            return;
+          } catch (retryError) {
+            if (retryGeneration !== ttsGeneration) return;
+            error = retryError;
+          }
+        }
+      }
+
       stopAudio();
-      neuralForLang = false;
-      setVoiceMode('Device');
-      populateDeviceVoices();
-      setStatus(target, 'Neural voice unavailable. Using device voice.');
+      revokeDownload();
+      utteranceActive = false;
+      updateSpeechButtons();
+      const message = error && error.message ? error.message : 'Voice service se audio nahi mila.';
+      setStatus(target, `Voice nahi bani — ${message} Dobara Speak dabao ya doosri voice chuno.`);
+      return;
     }
   }
 
+  if (!synth) {
+    utteranceActive = false;
+    updateSpeechButtons();
+    setStatus(target, 'Speech synthesis is not supported in this browser. Try Chrome, Edge, or Safari.');
+    return;
+  }
+
+  if (!neuralBackend) {
+    setStatus(target, 'Natural voice server se load nahi hui — device voice use kar rahe hain.');
+  }
   utteranceActive = true;
   speechStatusEl = target;
   els.stopBtn.disabled = false;
@@ -1157,23 +1391,43 @@ function handleRecordingStop() {
     .then(() => refreshSaved());
 }
 
-async function probeNeural() {
-  try {
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 8000);
-    const response = await fetch('/api/voices', { signal: controller.signal, cache: 'no-store' });
-    window.clearTimeout(timeout);
-    if (!response.ok) throw new Error('Voice service unavailable');
-    neuralVoices = await response.json();
-    neuralBackend = true;
-  } catch (error) {
-    neuralBackend = false;
-    neuralVoices = [];
-  }
+async function loadNeuralVoices() {
+  if (neuralBackend && neuralVoices.length) return true;
+  if (neuralLoading) return neuralLoading;
 
+  neuralLoading = (async () => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const controller = new AbortController();
+        // Render free server cold start me 30-50 sec le sakta hai, isliye 45 sec timeout.
+        const timeout = window.setTimeout(() => controller.abort(), 45000);
+        const response = await fetch('/api/voices', { signal: controller.signal, cache: 'no-store' });
+        window.clearTimeout(timeout);
+        if (!response.ok) throw new Error('Voice service unavailable');
+        const list = await response.json();
+        if (!Array.isArray(list) || !list.length) throw new Error('No neural voices');
+        neuralVoices = list;
+        neuralBackend = true;
+        return true;
+      } catch (error) {
+        if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      }
+    }
+    neuralVoices = [];
+    neuralBackend = false;
+    return false;
+  })();
+
+  const ok = await neuralLoading;
+  neuralLoading = null;
+  return ok;
+}
+
+async function probeNeural() {
+  const ok = await loadNeuralVoices();
   refreshVoices();
 
-  if (!synth && !neuralBackend) {
+  if (!ok && !synth) {
     setStatus(els.ttsStatus, 'Speech synthesis is not supported in this browser. Try Chrome, Edge, or Safari.');
   }
 }
@@ -1221,10 +1475,18 @@ els.pitch.addEventListener('input', () => {
   revokeDownload();
 });
 els.volume.addEventListener('input', syncOutputs);
-els.ttsText.addEventListener('input', revokeDownload);
-els.voice.addEventListener('change', revokeDownload);
+els.ttsText.addEventListener('input', () => {
+  revokeDownload();
+  updateVoiceHint();
+});
+els.voice.addEventListener('change', () => {
+  manualVoicePick = els.voice.value;
+  revokeDownload();
+  updateVoiceHint();
+});
 
 els.lang.addEventListener('change', () => {
+  manualVoicePick = null;
   revokeDownload();
   refreshVoices();
   if (listening) {

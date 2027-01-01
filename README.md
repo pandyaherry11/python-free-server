@@ -1,7 +1,16 @@
-# 🐍 Python Free Server + Free Domain
+# 🐍 Hari App Python Server Online
 
-Ye server **100% free** hai. VoiceKit ke liye `edge-tts` chahiye; baaki apps sirf Python stdlib use karte hain.
-Deploy karte hi tumhe free domain milega, jaise: `https://python-free-server.onrender.com`
+Free Python server — portfolio + TV Dekho Live + Hari Excel + VoiceKit. VoiceKit ke liye `edge-tts` chahiye; baaki apps sirf Python stdlib use karte hain.
+Live URL: `https://python-free-server.onrender.com`
+
+## Apps
+
+| App | URL | Kya hai |
+|---|---|---|
+| Portfolio | `/` | 3 apps ke cards (TV Dekho Live, Hari Excel, VoiceKit) |
+| TV Dekho Live | `/tv?proxy=1` | 2200+ live channels + 36 official YouTube live channels (news, business, movies) |
+| Hari Excel | `/excel` | Online Excel sheet |
+| VoiceKit | `/voice/` | Natural neural voices me text suno, record karo, MP3 download karo |
 
 ## Local chalana (apne computer par)
 
@@ -61,34 +70,30 @@ git push -u origin main
 
 | URL | Kaam |
 |---|---|
-| `/` | Homepage |
+| `/` | Portfolio homepage (`index.html`) |
+| `/portfolio` | Wahi portfolio page |
+| `/excel` | Hari Excel (`excel.html`) |
+| `/tv` | TV Dekho Live (`tv.html`) — `/tv?proxy=1` bhi chalta hai |
+| `/proxy?url=...` | TV streams / HLS playlist proxy |
+| `/api/live/channels` | 36 official YouTube live channels ki list |
+| `/api/live/<key>` | Channel ka current live videoId + embed URL |
+| `/voice` | VoiceKit — type/hear/record aur natural neural MP3 download |
+| `/api/voices` | Neural voice list (bundled `voice/voices.json`) |
+| `/api/tts` | Neural audio (POST JSON: text, voice, rate, pitch) |
 | `/api/health` | Server zinda hai? check |
 | `/api/time` | Abhi ka time (UTC) |
 | `/api/echo?msg=hello` | Jo bhejo, wahi wapas |
 | `POST /api/echo` | JSON bhejo, wapas milega |
-| `/voice` | VoiceKit — type/hear/record aur MP3 download |
-| `/api/voices` | Neural voice list |
-| `/api/tts` | Neural audio (POST JSON: text, voice, rate, pitch) |
-| `/movies` | 🎬 Movie Store page (search ke sath) |
-| `/api/movies` | Movie list JSON me — `?q=name` se search |
 
-## 🎬 Movie Store — movie kahan rakhein?
+## TV Dekho Live
 
-Movie file (1-2 GB) GitHub (100 MB limit) aur Render (restart par delete) par **nahi** rakhi ja sakti.
-Isliye file alag free store par rakho, aur uska link `movies.json` me jodo:
-
-1. **Telegram (best, unlimited free):** App kholo → Private Channel banao ya Saved Messages → 📎 attach → movie file bhejo (max 2 GB/file; badi movie ko 720p compress karo ya 2 hisso me bhejo) → file par **Share/Forward** karke link rakho.
-   Ya **Google Drive (15 GB free):** drive.google.com → New → File upload → file par right-click → Share → "Anyone with the link".
-2. `movies.json` me ek entry jodo:
-   ```json
-   {"title": "Movie Ka Naam", "year": "2026", "size": "1.4 GB", "quality": "720p", "link": "TUMHARA_LINK_YAHAN"}
-   ```
-3. Push karo — Render khud update hoga, `/movies` page par movie dikhegi.
-   PC band ho to bhi domain chalegi, kyunki file Telegram/Drive cloud par hai.
+`tv.html` me saare original channels hain + 36 naye official YouTube live channels (26 news/business + 10 movies).
+YouTube wale channels ka live video ID `/api/live/<key>` se milta hai (60 sec cache, official channel ke `@handle/live` page se). Koi Jio ID / login nahi chahiye.
 
 ## VoiceKit
 
-`/voice` par VoiceKit chalega: type/hear, mic/STT, recording, aur neural MP3 download. Uske liye `voice/` folder aur `edge-tts` package zaroori hai; TV/Excel/Movies ke liye nahi. Server `/api/voices` ke liye bundled voice list aur `/api/tts` ke liye edge-tts use karta hai; TV/Excel/Movies ke liye sirf stdlib chahiye.
+`/voice/` par VoiceKit chalega: type/hear, mic/STT, recording, aur neural MP3 download. Uske liye `voice/` folder aur `edge-tts` package zaroori hai; TV/Excel ke liye nahi.
+VoiceKit ka naya frontend (`voice/index.html`, `voice/app.js`, `voice/styles.css`) default me **"✨ Auto — Best Natural"** voice use karta hai (Hinglish → Neerja Expressive, Devanagari → Swara, English → Ava/Emma/Andrew/Brian multilingual). Server `/api/voices` ke liye bundled voice list aur `/api/tts` ke liye edge-tts use karta hai.
 
 ## Apna code add karna
 
